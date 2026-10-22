@@ -1,0 +1,127 @@
+================================================================================
+          SMART DAILY TASK MANAGEMENT SYSTEM - USER'S GUIDE
+================================================================================
+
+Welcome to the Smart Daily Task Management System (SmartDay). 
+Follow these exact, copy-pasteable terminal commands to run this project 
+on your Windows computer using Command Prompt (cmd.exe).
+
+--------------------------------------------------------------------------------
+1. DO I NEED TO DO ANYTHING FOR THE FRONTEND?
+--------------------------------------------------------------------------------
+NO! Absolutely nothing. 
+- You do NOT need Node.js, npm, or any frontend build tools.
+- Bootstrap 5, Bootstrap Icons, and Chart.js are loaded automatically via CDN.
+- Python Flask serves all the HTML, CSS, and JS files automatically.
+
+--------------------------------------------------------------------------------
+2. DO I NEED A VIRTUAL ENVIRONMENT?
+--------------------------------------------------------------------------------
+- It will work WITHOUT a virtual environment (directly in your global Python).
+- However, creating a virtual environment is recommended to keep things clean.
+Both options are shown below. Pick whichever you prefer!
+
+================================================================================
+                    OPTION A: RUNNING DIRECTLY (FASTEST - NO VIRTUAL ENV)
+================================================================================
+
+Open Windows Command Prompt (cmd.exe) and run these exact commands:
+
+Step 1: Navigate to the project folder
+-------------------------------------
+cd /d "PATH_TO_EXTRACTED_FOLDER\smart-daily-task-manager"
+
+(Example: cd /d "C:\Users\YourName\Downloads\smart-daily-task-manager")
+
+
+Step 2: Install dependencies
+----------------------------
+pip install -r backend\requirements.txt
+
+
+Step 3: Configure your MySQL Password
+-------------------------------------
+1. Open the file: backend\.env  (using Notepad or any editor)
+   If backend\.env is missing, make a copy of backend\.env.example and rename it to backend\.env
+2. Enter your MySQL password:
+   DB_PASSWORD=your_mysql_password
+   (If your MySQL root user does not have any password, leave it empty: DB_PASSWORD= )
+3. Save the file.
+
+
+Step 4: Start the application
+-----------------------------
+cd backend
+python app.py
+
+
+Step 5: Open your browser
+-------------------------
+Go to: http://127.0.0.1:5000
+
+* Done! The database 'task_manager_db' and all required tables will be created 
+  automatically on your MySQL server upon starting!
+
+
+================================================================================
+                    OPTION B: RUNNING WITH A VIRTUAL ENVIRONMENT (CLEANEST)
+================================================================================
+
+Open Windows Command Prompt (cmd.exe):
+
+Step 1: Navigate to the project folder
+-------------------------------------
+cd /d "PATH_TO_EXTRACTED_FOLDER\smart-daily-task-manager"
+
+
+Step 2: Create a virtual environment named "venv"
+-------------------------------------------------
+python -m venv venv
+
+
+Step 3: Activate the virtual environment
+----------------------------------------
+venv\Scripts\activate
+
+(You will see "(venv)" appear on the left side of your terminal line).
+
+
+Step 4: Install dependencies inside the virtual environment
+-----------------------------------------------------------
+pip install -r backend\requirements.txt
+
+
+Step 5: Configure your MySQL Password in backend\.env
+-----------------------------------------------------
+Open backend\.env in Notepad and set your MySQL password:
+DB_PASSWORD=your_mysql_password
+Save and close the file.
+
+
+Step 6: Run the server
+----------------------
+cd backend
+python app.py
+
+
+Step 7: Open your browser
+-------------------------
+Go to: http://127.0.0.1:5000
+
+
+================================================================================
+                             TROUBLESHOOTING TIPS
+================================================================================
+
+1. Error: "Access denied for user 'root'@'localhost'"
+   -> Your MySQL password in backend\.env is wrong or missing. 
+   -> Open backend\.env and check that DB_PASSWORD matches what you type in MySQL CLI.
+
+2. Error: "Can't connect to MySQL server on '127.0.0.1'"
+   -> Your MySQL service is not running. 
+   -> Press Windows Key + R, type "services.msc", press Enter, find "MySQL80" 
+      (or MySQL), right-click and select "Start".
+
+3. How to stop the server when done?
+   -> Press Ctrl + C in the Command Prompt window.
+================================================================================
