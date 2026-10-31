@@ -7,14 +7,16 @@ A full-stack, intelligent daily planning and productivity assistant built with *
 ## 🌟 Key Features
 
 1. **User Authentication & Isolation:** Secure signup and login with salted password hashing (`werkzeug.security`).
-2. **Dynamic Task Management (CRUD):** Add, edit, delete, and categorize tasks with priorities (`High`, `Medium`, `Low`) and due dates.
-3. **🔥 Smart "Next Task" Recommendation:** A pure Python heuristic scoring algorithm that eliminates decision paralysis by calculating urgency, priority, and effort to tell you the single best task to work on next.
-4. **⏱️ Daily Workload & Burnout Capacity Gauge:** Tracks total scheduled hours for today against a healthy 8-hour workday and warns you if you are overscheduled.
-5. **🔥 Productivity Streak Counter:** Duolingo-style streak counter that increments when you complete tasks on time each day.
-6. **Due-Date Auto-Audit:** Automatically checks deadlines upon dashboard load and marks overdue tasks in red.
-7. **One-Click End-of-Day Carry Over:** Reschedule overdue or unfinished tasks to today with one click.
-8. **Completed Tasks Archive:** Dedicated archive with timestamp tracking and one-click task restoration.
-9. **Visual Analytics & Reports:** Interactive charts powered by **Chart.js** (Status doughnut, Priority bar chart, Category allocation).
+2. **⚡ Natural Language Quick-Capture Omnibar:** Type tasks naturally like `"Submit project report tomorrow !High #Study ~2h"` and hit Enter to auto-extract priority, duration, category, and dates!
+3. **📊 Interactive Kanban Board with Drag & Drop:** Buttery smooth `SortableJS` board to drag cards between `To Do`, `In Progress`, and `Completed` with live AJAX state updates.
+4. **🎯 Pomodoro "Flow State" Focus Mode:** Built-in deep work timer (25m / 50m / 5m break) with synthesized audio chimes and celebratory confetti when you crush a task.
+5. **🔥 Smart "Next Task" Recommendation:** A pure Python heuristic scoring algorithm that eliminates decision paralysis by calculating urgency, priority, and effort to tell you the single best task to work on next.
+6. **⏱️ Daily Workload & Burnout Capacity Gauge:** Tracks total scheduled hours for today against a healthy 8-hour workday and warns you if you are overscheduled.
+7. **🔥 Productivity Streak Counter:** Duolingo-style streak counter that increments when you complete tasks on time each day.
+8. **Due-Date Auto-Audit:** Automatically checks deadlines upon dashboard load and marks overdue tasks in red.
+9. **One-Click End-of-Day Carry Over:** Reschedule overdue or unfinished tasks to today with one click.
+10. **Completed Tasks Archive:** Dedicated archive with timestamp tracking and one-click task restoration.
+11. **Visual Analytics & Reports:** Interactive charts powered by **Chart.js** (Status doughnut, Priority bar chart, Category allocation).
 
 ---
 

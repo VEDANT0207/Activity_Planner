@@ -11,7 +11,8 @@ from logic import (
     get_recommended_next_task,
     get_workload_summary,
     update_user_streak_on_complete,
-    get_task_statistics
+    get_task_statistics,
+    parse_natural_language_task
 )
 
 app = Flask(
@@ -200,6 +201,17 @@ def dashboard():
         cursor.execute("SELECT * FROM categories WHERE user_id = %s ORDER BY name ASC", (user_id,))
         categories = cursor.fetchall()
 
+        # Fetch recent completed tasks for Kanban board
+        cursor.execute("""
+            SELECT t.*, c.name AS category_name, c.color_code AS category_color
+            FROM tasks t
+            LEFT JOIN categories c ON t.category_id = c.id
+            WHERE t.user_id = %s AND t.status = 'Completed'
+            ORDER BY t.completed_at DESC
+            LIMIT 15
+        """, (user_id,))
+        recent_completed = cursor.fetchall()
+
         # Summary KPIs
         cursor.execute("""
             SELECT 
@@ -219,6 +231,7 @@ def dashboard():
     return render_template(
         'dashboard.html',
         tasks=active_tasks,
+        completed_tasks=recent_completed,
         categories=categories,
         recommended_task=recommended_task,
         workload=workload,
@@ -264,6 +277,45 @@ def add_task():
         flash("Task added successfully!", "success")
     except Exception as e:
         flash(f"Error adding task: {e}", "danger")
+
+    return redirect(url_for('dashboard'))
+
+@app.route('/tasks/quick-add', methods=['POST'])
+@login_required
+def quick_add_task():
+    user_id = session['user_id']
+    raw_text = request.form.get('quick_text') or ''
+    if not raw_text and request.is_json:
+        data = request.get_json() or {}
+        raw_text = data.get('quick_text', '')
+
+    raw_text = raw_text.strip()
+    if not raw_text:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json:
+            return jsonify({'success': False, 'message': 'Please enter a task description.'}), 400
+        flash("Please enter a task description.", "warning")
+        return redirect(url_for('dashboard'))
+
+    parsed = parse_natural_language_task(raw_text, user_id)
+    try:
+        conn = get_connection()
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO tasks (user_id, category_id, title, description, priority, due_date, estimated_hours, status)
+                VALUES (%s, %s, %s, '', %s, %s, %s, 'Pending')
+            """, (user_id, parsed['category_id'], parsed['title'], parsed['priority'], parsed['due_date'], parsed['estimated_hours']))
+            cursor.execute("SELECT LAST_INSERT_ID() AS id")
+            new_id = cursor.fetchone()['id']
+        conn.close()
+
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json:
+            return jsonify({'success': True, 'task_id': new_id, 'parsed': parsed})
+
+        flash(f"⚡ Added: '{parsed['title']}' ({parsed['priority']} Priority, due {parsed['due_date']})", "success")
+    except Exception as e:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.is_json:
+            return jsonify({'success': False, 'message': str(e)}), 500
+        flash(f"Error quick-adding task: {e}", "danger")
 
     return redirect(url_for('dashboard'))
 
@@ -341,6 +393,53 @@ def complete_task(task_id):
     except Exception as e:
         flash(f"Error completing task: {e}", "danger")
     return redirect(request.referrer or url_for('dashboard'))
+
+@app.route('/api/tasks/<int:task_id>/update-status', methods=['POST'])
+@login_required
+def api_update_task_status(task_id):
+    user_id = session['user_id']
+    data = request.get_json() or {}
+    new_status = data.get('status')
+
+    valid_statuses = ('Pending', 'In Progress', 'Completed', 'Overdue')
+    if new_status not in valid_statuses:
+        return jsonify({'success': False, 'error': 'Invalid status'}), 400
+
+    try:
+        conn = get_connection()
+        with conn.cursor() as cursor:
+            if new_status == 'Completed':
+                cursor.execute("""
+                    UPDATE tasks 
+                    SET status = 'Completed', completed_at = NOW() 
+                    WHERE id = %s AND user_id = %s
+                """, (task_id, user_id))
+            else:
+                cursor.execute("""
+                    UPDATE tasks 
+                    SET status = %s, completed_at = NULL 
+                    WHERE id = %s AND user_id = %s
+                """, (new_status, task_id, user_id))
+        conn.close()
+
+        streak_count = 0
+        if new_status == 'Completed':
+            update_user_streak_on_complete(user_id)
+            conn = get_connection()
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT streak_count FROM users WHERE id = %s", (user_id,))
+                u = cursor.fetchone()
+                streak_count = u['streak_count'] if u else 0
+            conn.close()
+
+        return jsonify({
+            'success': True,
+            'task_id': task_id,
+            'new_status': new_status,
+            'streak_count': streak_count
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 @app.route('/tasks/carry-over/<int:task_id>', methods=['POST'])
 @login_required

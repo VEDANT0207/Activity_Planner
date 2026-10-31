@@ -249,6 +249,113 @@ main {
     color: #ffffff !important;
 }
 
+/* ==============================================================
+   QUICK CAPTURE OMNIBAR
+   ============================================================== */
+.quick-capture-card {
+    background: #ffffff;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+}
+
+.quick-capture-card:focus-within {
+    border-color: var(--brand-accent);
+    box-shadow: 0 6px 24px -2px rgba(49, 130, 206, 0.15);
+}
+
+.quick-capture-card input::placeholder {
+    color: #94a3b8;
+    font-size: 1rem;
+}
+
+/* ==============================================================
+   KANBAN BOARD VIEW
+   ============================================================== */
+.kanban-column {
+    background-color: #f8fafc !important;
+    border: 1px solid #e2e8f0;
+    min-height: 400px;
+}
+
+.kanban-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.kanban-card {
+    background: #ffffff;
+    border-radius: 12px;
+    cursor: grab;
+    user-select: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kanban-card:active {
+    cursor: grabbing;
+}
+
+.kanban-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md) !important;
+}
+
+.kanban-card-title {
+    font-size: 0.95rem;
+    line-height: 1.35;
+}
+
+.kanban-card-overdue {
+    border-left: 4px solid #ef4444 !important;
+    background: #fffafa;
+}
+
+/* SortableJS drag placeholder */
+.sortable-ghost {
+    opacity: 0.35;
+    background: #e0e7ff !important;
+    border: 2px dashed #6366f1 !important;
+}
+
+.sortable-chosen {
+    box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* View Mode Switcher Button Group */
+#viewModeToggle .btn.active {
+    background: #ffffff !important;
+    color: var(--brand-primary) !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+#viewModeToggle .btn {
+    border: none;
+    transition: all 0.2s ease;
+}
+
+/* ==============================================================
+   POMODORO FOCUS MODE MODAL
+   ============================================================== */
+#focusModeModal .modal-content {
+    background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%) !important;
+}
+
+.timer-digits {
+    font-size: 5rem;
+    letter-spacing: -2px;
+    text-shadow: 0 0 25px rgba(234, 179, 8, 0.25);
+    line-height: 1;
+}
+
+.btn-timer-preset.active {
+    background-color: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+    border-color: #ffffff !important;
+}
+
 /* Footer */
 footer {
     border-top: 1px solid var(--border-color);

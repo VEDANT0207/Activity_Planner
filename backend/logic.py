@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta
+import re
 from database import get_connection
 
 def check_and_update_overdue(user_id):
@@ -263,3 +264,125 @@ def get_task_statistics(user_id):
         print(f"Error calculating stats: {e}")
 
     return stats
+
+def parse_natural_language_task(raw_text, user_id):
+    """
+    Parses a natural language quick-add string into task attributes.
+    Supports:
+      - Priority: !high, !urgent, !medium, !med, !low
+      - Effort/Duration: ~1.5h, ~2h, ~0.5
+      - Category: #Study, #Work, #Fitness, etc.
+      - Due Date: today, tomorrow, monday..sunday, in X days, YYYY-MM-DD
+    """
+    cleaned = raw_text.strip()
+    priority = 'Medium'
+    estimated_hours = 1.0
+    due_date = date.today()
+    category_id = None
+    category_name = None
+
+    # 1. Parse Priority: !high, !urgent, !medium, !med, !low
+    prio_match = re.search(r'!(high|urgent|medium|med|low)\b', cleaned, re.IGNORECASE)
+    if prio_match:
+        p_val = prio_match.group(1).lower()
+        if p_val in ('high', 'urgent'):
+            priority = 'High'
+        elif p_val in ('medium', 'med'):
+            priority = 'Medium'
+        elif p_val == 'low':
+            priority = 'Low'
+        cleaned = cleaned[:prio_match.start()] + cleaned[prio_match.end():]
+
+    # 2. Parse Duration/Effort: ~2h, ~1.5, ~0.5h
+    dur_match = re.search(r'~(\d+(?:\.\d+)?)\s*h?\b', cleaned, re.IGNORECASE)
+    if dur_match:
+        try:
+            val = float(dur_match.group(1))
+            estimated_hours = max(0.2, min(24.0, val))
+        except ValueError:
+            estimated_hours = 1.0
+        cleaned = cleaned[:dur_match.start()] + cleaned[dur_match.end():]
+
+    # 3. Parse Category: #Work, #Study, #Personal
+    cat_match = re.search(r'#([a-zA-Z0-9_\-]+)', cleaned)
+    if cat_match:
+        raw_cat_name = cat_match.group(1).strip()
+        cleaned = cleaned[:cat_match.start()] + cleaned[cat_match.end():]
+        try:
+            conn = get_connection()
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT id, name FROM categories WHERE user_id = %s AND LOWER(name) = %s",
+                    (user_id, raw_cat_name.lower())
+                )
+                existing = cursor.fetchone()
+                if existing:
+                    category_id = existing['id']
+                    category_name = existing['name']
+                else:
+                    # Auto-create the category for frictionless UX
+                    default_colors = ['#0d6efd', '#6f42c1', '#198754', '#dc3545', '#fd7e14', '#20c997']
+                    chosen_color = default_colors[len(raw_cat_name) % len(default_colors)]
+                    cursor.execute(
+                        "INSERT INTO categories (user_id, name, color_code) VALUES (%s, %s, %s)",
+                        (user_id, raw_cat_name.capitalize(), chosen_color)
+                    )
+                    cursor.execute("SELECT LAST_INSERT_ID() AS id")
+                    category_id = cursor.fetchone()['id']
+                    category_name = raw_cat_name.capitalize()
+            conn.close()
+        except Exception as e:
+            print(f"Error handling quick-add category: {e}")
+
+    # 4. Parse Due Date
+    # Today
+    if re.search(r'\b(?:(?:on|by|at|due)\s+)?today\b', cleaned, re.IGNORECASE):
+        due_date = date.today()
+        cleaned = re.sub(r'\b(?:(?:on|by|at|due)\s+)?today\b', '', cleaned, flags=re.IGNORECASE)
+    # Tomorrow
+    elif re.search(r'\b(?:(?:on|by|at|due)\s+)?tomorrow\b', cleaned, re.IGNORECASE):
+        due_date = date.today() + timedelta(days=1)
+        cleaned = re.sub(r'\b(?:(?:on|by|at|due)\s+)?tomorrow\b', '', cleaned, flags=re.IGNORECASE)
+    # In X days
+    elif re.search(r'\b(?:(?:in|within)\s+)?(\d+)\s+days?\b', cleaned, re.IGNORECASE):
+        m = re.search(r'\b(?:(?:in|within)\s+)?(\d+)\s+days?\b', cleaned, re.IGNORECASE)
+        days_ahead = int(m.group(1))
+        due_date = date.today() + timedelta(days=days_ahead)
+        cleaned = cleaned[:m.start()] + cleaned[m.end():]
+    # Day names: monday, tuesday, etc.
+    else:
+        weekdays = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+        day_match = re.search(r'\b(?:(?:on|by|at|due)\s+)?(?:next\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b', cleaned, re.IGNORECASE)
+        if day_match:
+            target_day = day_match.group(1).lower()
+            target_idx = weekdays.index(target_day)
+            current_idx = date.today().weekday()
+            days_ahead = (target_idx - current_idx) % 7
+            if days_ahead == 0:
+                days_ahead = 7  # Next week's occurrence
+            due_date = date.today() + timedelta(days=days_ahead)
+            cleaned = cleaned[:day_match.start()] + cleaned[day_match.end():]
+        else:
+            # ISO format: YYYY-MM-DD
+            iso_match = re.search(r'\b(?:(?:on|by|at|due)\s+)?(\d{4}-\d{2}-\d{2})\b', cleaned, re.IGNORECASE)
+            if iso_match:
+                try:
+                    due_date = datetime.strptime(iso_match.group(1), '%Y-%m-%d').date()
+                    cleaned = cleaned[:iso_match.start()] + cleaned[iso_match.end():]
+                except ValueError:
+                    pass
+
+    # 5. Clean up title
+    cleaned_title = re.sub(r'\s+', ' ', cleaned).strip(' ,.-')
+    if not cleaned_title:
+        cleaned_title = "Quick Task"
+
+    return {
+        'title': cleaned_title,
+        'priority': priority,
+        'due_date': due_date.strftime('%Y-%m-%d'),
+        'estimated_hours': estimated_hours,
+        'category_id': category_id,
+        'category_name': category_name
+    }
+

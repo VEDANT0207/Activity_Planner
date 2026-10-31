@@ -1,9 +1,21 @@
 import os
-from dotenv import load_dotenv
 
-# Load environment variables if .env exists
+# Base directory
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-load_dotenv(os.path.join(BASE_DIR, '.env'))
+
+# Load environment variables from .env with fallback if python-dotenv is not installed
+try:
+    from dotenv import load_dotenv
+    load_dotenv(os.path.join(BASE_DIR, '.env'))
+except ImportError:
+    env_path = os.path.join(BASE_DIR, '.env')
+    if os.path.exists(env_path):
+        with open(env_path, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith('#') and '=' in line:
+                    k, v = line.split('=', 1)
+                    os.environ.setdefault(k.strip(), v.strip())
 
 class Config:
     SECRET_KEY = os.getenv('SECRET_KEY', 'smart-task-manager-secret-key-2026')
