@@ -1,102 +1,132 @@
 import pymysql
-import pymysql.cursors
+from sqlalchemy import create_engine, text, inspect
+from sqlalchemy.orm import sessionmaker, Session
 from config import Config
+from models import Base, Category
 
-def get_connection(include_db=True):
-    """Establishes and returns a PyMySQL connection with dictionary cursor."""
-    kwargs = {
-        'host': Config.DB_HOST,
-        'port': Config.DB_PORT,
-        'user': Config.DB_USER,
-        'password': Config.DB_PASSWORD,
-        'cursorclass': pymysql.cursors.DictCursor,
-        'autocommit': True
-    }
-    if include_db:
-        kwargs['database'] = Config.DB_NAME
-    return pymysql.connect(**kwargs)
+DATABASE_URL = Config.get_database_url()
 
-def init_db():
-    """Initializes the MySQL database and creates tables if they do not exist."""
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+    pool_recycle=3600,
+    echo=False
+)
+
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+def get_db():
+    """FastAPI dependency yielding a SQLAlchemy session."""
+    db: Session = SessionLocal()
     try:
-        # First connect without database to ensure DB exists
-        conn = get_connection(include_db=False)
-        with conn.cursor() as cursor:
-            cursor.execute(f"CREATE DATABASE IF NOT EXISTS `{Config.DB_NAME}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
-        conn.close()
+        yield db
+    finally:
+        db.close()
 
-        # Connect with database and create tables
-        conn = get_connection(include_db=True)
-        with conn.cursor() as cursor:
-            # 1. Users Table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS users (
-                    id INT AUTO_INCREMENT PRIMARY KEY,
-                    username VARCHAR(50) NOT NULL UNIQUE,
-                    email VARCHAR(100) NOT NULL UNIQUE,
-                    password_hash VARCHAR(255) NOT NULL,
-                    streak_count INT NOT NULL DEFAULT 0,
-                    last_active_date DATE NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-            """)
 
-            # 2. Categories Table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS categories (
-                    id INT AUTO_INCREMENT PRIMARY KEY,
-                    user_id INT NOT NULL,
-                    name VARCHAR(50) NOT NULL,
-                    color_code VARCHAR(7) DEFAULT '#0d6efd',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-            """)
+def _ensure_mysql_database():
+    """Creates the target MySQL database if it does not exist yet."""
+    if not DATABASE_URL.startswith("mysql+pymysql://"):
+        return
+    conn = pymysql.connect(
+        host=Config.DB_HOST,
+        port=Config.DB_PORT,
+        user=Config.DB_USER,
+        password=Config.DB_PASSWORD,
+        autocommit=True
+    )
+    with conn.cursor() as cursor:
+        cursor.execute(
+            f"CREATE DATABASE IF NOT EXISTS `{Config.DB_NAME}` "
+            "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        )
+    conn.close()
 
-            # 3. Tasks Table
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS tasks (
-                    id INT AUTO_INCREMENT PRIMARY KEY,
-                    user_id INT NOT NULL,
-                    category_id INT NULL,
-                    title VARCHAR(150) NOT NULL,
-                    description TEXT NULL,
-                    priority ENUM('Low', 'Medium', 'High') NOT NULL DEFAULT 'Medium',
-                    due_date DATE NOT NULL,
-                    estimated_hours DECIMAL(3,1) NOT NULL DEFAULT 1.0,
-                    status ENUM('Pending', 'In Progress', 'Completed', 'Overdue') NOT NULL DEFAULT 'Pending',
-                    completed_at DATETIME NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-                    FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
-                    INDEX idx_user_status (user_id, status),
-                    INDEX idx_user_due_date (user_id, due_date)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-            """)
-        conn.close()
-        print("Database initialized successfully.")
+
+def _migrate_v1_columns():
+    """
+    Safely upgrades existing v1.0 tables (users, tasks) to SmartDay 2.0 columns
+    without losing any existing user accounts, categories, or tasks.
+    """
+    inspector = inspect(engine)
+    tables = inspector.get_table_names()
+
+    with engine.begin() as conn:
+        if 'users' in tables:
+            user_cols = {c['name'] for c in inspector.get_columns('users')}
+            if 'daily_capacity_minutes' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN daily_capacity_minutes INT NOT NULL DEFAULT 480"))
+            if 'theme_preference' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN theme_preference VARCHAR(10) NOT NULL DEFAULT 'light'"))
+
+        if 'tasks' in tables:
+            task_cols = {c['name'] for c in inspector.get_columns('tasks')}
+            if 'estimated_minutes' not in task_cols:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN estimated_minutes INT NOT NULL DEFAULT 60"))
+                if 'estimated_hours' in task_cols:
+                    conn.execute(text("UPDATE tasks SET estimated_minutes = GREATEST(15, ROUND(estimated_hours * 60))"))
+
+            if 'actual_minutes' not in task_cols:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN actual_minutes INT NOT NULL DEFAULT 0"))
+
+            if 'postpone_count' not in task_cols:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN postpone_count INT NOT NULL DEFAULT 0"))
+
+            if 'scheduled_time' not in task_cols:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN scheduled_time TIME NULL"))
+
+            if 'workflow_status' not in task_cols:
+                conn.execute(text(
+                    "ALTER TABLE tasks ADD COLUMN workflow_status "
+                    "ENUM('Pending', 'In Progress', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Pending'"
+                ))
+                if 'status' in task_cols:
+                    conn.execute(text("""
+                        UPDATE tasks SET workflow_status = CASE
+                            WHEN status = 'Completed' THEN 'Completed'
+                            WHEN status = 'In Progress' THEN 'In Progress'
+                            ELSE 'Pending'
+                        END
+                    """))
+
+        if 'focus_sessions' in tables:
+            fs_cols = {c['name'] for c in inspector.get_columns('focus_sessions')}
+            if 'routine_id' not in fs_cols:
+                conn.execute(text("ALTER TABLE focus_sessions ADD COLUMN routine_id INT NULL"))
+
+        if 'schedule_blocks' in tables:
+            sb_cols = {c['name'] for c in inspector.get_columns('schedule_blocks')}
+            if 'routine_id' not in sb_cols:
+                conn.execute(text("ALTER TABLE schedule_blocks ADD COLUMN routine_id INT NULL"))
+                if DATABASE_URL.startswith("mysql+pymysql://"):
+                    conn.execute(text(
+                        "ALTER TABLE schedule_blocks MODIFY COLUMN block_type "
+                        "ENUM('task', 'routine', 'break') NOT NULL DEFAULT 'task'"
+                    ))
+
+
+def init_db() -> bool:
+    """Initializes the relational SQL database, migrates v1 columns, and creates new tables."""
+    try:
+        _ensure_mysql_database()
+        _migrate_v1_columns()
+        Base.metadata.create_all(bind=engine)
+        print("[DB] Relational SQL database initialized and migrated successfully.")
         return True
     except Exception as e:
-        print(f"Database initialization warning/error: {e}")
+        print(f"[DB] Initialization error: {e}")
         return False
 
-def seed_default_categories(user_id):
-    """Creates standard default categories for a newly registered user."""
-    default_categories = [
-        ("Work", "#0d6efd"),      # Blue
-        ("Study", "#6f42c1"),     # Purple
-        ("Personal", "#198754"),  # Green
-        ("Urgent", "#dc3545")     # Red
+
+def seed_default_categories(db: Session, user_id: int):
+    """Creates friendly default categories for a newly registered user."""
+    defaults = [
+        ("Work", "#6366f1"),      # Indigo
+        ("Study", "#8b5cf6"),     # Violet
+        ("Personal", "#10b981"),  # Emerald
+        ("Urgent", "#ef4444"),    # Rose
     ]
-    try:
-        conn = get_connection()
-        with conn.cursor() as cursor:
-            for name, color in default_categories:
-                cursor.execute(
-                    "INSERT INTO categories (user_id, name, color_code) VALUES (%s, %s, %s)",
-                    (user_id, name, color)
-                )
-        conn.close()
-    except Exception as e:
-        print(f"Error seeding categories: {e}")
+    for name, color in defaults:
+        db.add(Category(user_id=user_id, name=name, color_code=color))
+    db.commit()

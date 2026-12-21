@@ -1,9 +1,9 @@
 import os
+from urllib.parse import quote_plus
 
-# Base directory
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 
-# Load environment variables from .env with fallback if python-dotenv is not installed
+# Load environment variables from .env with safe fallback
 try:
     from dotenv import load_dotenv
     load_dotenv(os.path.join(BASE_DIR, '.env'))
@@ -17,17 +17,31 @@ except ImportError:
                     k, v = line.split('=', 1)
                     os.environ.setdefault(k.strip(), v.strip())
 
+
 class Config:
-    SECRET_KEY = os.getenv('SECRET_KEY', 'smart-task-manager-secret-key-2026')
-    
-    # MySQL Database Configuration
+    APP_NAME = "SmartDay 2.0"
+    SECRET_KEY = os.getenv('SECRET_KEY', 'smartday-2-secret-key-2026-change-in-prod')
+
+    # Relational SQL Configuration (MySQL 8 by default, or custom DATABASE_URL e.g. PostgreSQL)
     DB_HOST = os.getenv('DB_HOST', '127.0.0.1')
     DB_PORT = int(os.getenv('DB_PORT', 3306))
     DB_USER = os.getenv('DB_USER', 'root')
-    DB_PASSWORD = os.getenv('DB_PASSWORD', '')  # Set your MySQL root password if any
+    DB_PASSWORD = os.getenv('DB_PASSWORD', '')
     DB_NAME = os.getenv('DB_NAME', 'task_manager_db')
 
-    # Path to separate Frontend folders
+    @classmethod
+    def get_database_url(cls) -> str:
+        explicit_url = os.getenv('DATABASE_URL', '').strip()
+        if explicit_url:
+            return explicit_url
+        pwd_encoded = quote_plus(cls.DB_PASSWORD) if cls.DB_PASSWORD else ''
+        auth = f"{cls.DB_USER}:{pwd_encoded}" if pwd_encoded else cls.DB_USER
+        return f"mysql+pymysql://{auth}@{cls.DB_HOST}:{cls.DB_PORT}/{cls.DB_NAME}?charset=utf8mb4"
+
+    # Optional LLM Providers (Graceful offline fallback if unset)
+    GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
+    GROQ_API_KEY = os.getenv('GROQ_API_KEY', '').strip()
+
+    # Frontend Paths
     FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, '..', 'frontend'))
-    TEMPLATE_DIR = os.path.join(FRONTEND_DIR, 'templates')
     STATIC_DIR = os.path.join(FRONTEND_DIR, 'static')
