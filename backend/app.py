@@ -1,6 +1,7 @@
 import os
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time as dt_time
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 from fastapi import FastAPI, Depends, HTTPException, Response, Query, status
@@ -29,7 +30,7 @@ from ml_engine import (
     derive_deadline_state, predict_slippage_risk, predict_task_duration,
     get_recommended_next_task, get_workload_summary, update_user_streak_on_complete,
     generate_daily_plan, get_analytics_summary, parse_natural_language_task,
-    get_activity_tracker_data
+    get_activity_tracker_data, get_user_today
 )
 from ai_assistant import generate_task_breakdown, parse_brain_dump, analyze_task_instructions
 
@@ -86,6 +87,7 @@ def _serialize_user(u: User) -> dict:
         "streak_count": u.streak_count,
         "daily_capacity_minutes": u.daily_capacity_minutes,
         "theme_preference": u.theme_preference,
+        "timezone": getattr(u, "timezone", "Asia/Kolkata"),
     }
 
 
@@ -166,6 +168,12 @@ def update_preferences(
         current_user.theme_preference = payload.theme_preference
     if payload.daily_capacity_minutes is not None:
         current_user.daily_capacity_minutes = payload.daily_capacity_minutes
+    if payload.timezone is not None:
+        try:
+            ZoneInfo(payload.timezone)
+            current_user.timezone = payload.timezone
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid IANA timezone string")
     db.commit()
     db.refresh(current_user)
     return {"user": _serialize_user(current_user)}
@@ -176,7 +184,7 @@ def update_preferences(
 # -------------------------------------------------------------
 @app.get("/api/v1/overview")
 def get_overview(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    today = date.today()
+    today = get_user_today(getattr(current_user, "timezone", "Asia/Kolkata"))
     active_tasks = db.query(Task).filter(
         Task.user_id == current_user.id,
         Task.workflow_status.in_(["Pending", "In Progress"])
@@ -540,7 +548,8 @@ def generate_planner_day(
 # -------------------------------------------------------------
 @app.get("/api/v1/routines")
 def list_routines(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return {"routines": _get_routines_with_today_status(db, current_user.id, date.today(), active_only=False)}
+    today = get_user_today(getattr(current_user, "timezone", "Asia/Kolkata"))
+    return {"routines": _get_routines_with_today_status(db, current_user.id, today, active_only=False)}
 
 
 @app.post("/api/v1/routines", status_code=status.HTTP_201_CREATED)
@@ -605,7 +614,7 @@ def toggle_routine_log(
     if not r:
         raise HTTPException(status_code=404, detail="Routine not found")
 
-    target_date = payload.log_date or date.today()
+    target_date = payload.log_date or get_user_today(getattr(current_user, "timezone", "Asia/Kolkata"))
     mins = payload.actual_minutes if payload.actual_minutes is not None else r.default_minutes
 
     log = db.query(RoutineLog).filter(
@@ -703,7 +712,7 @@ def stop_focus(
                 db.add(TaskActivityLog(user_id=current_user.id, task_id=task.id, action="completed", details=f"Completed via Focus ({payload.duration_minutes}m)"))
 
     if sess.routine_id:
-        today = date.today()
+        today = get_user_today(getattr(current_user, "timezone", "Asia/Kolkata"))
         r_log = db.query(RoutineLog).filter(
             RoutineLog.routine_id == sess.routine_id,
             RoutineLog.log_date == today

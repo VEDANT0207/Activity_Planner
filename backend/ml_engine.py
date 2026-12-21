@@ -1,5 +1,6 @@
 import re
 from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 from typing import Dict, List, Optional, Tuple
 import numpy as np
 from sklearn.linear_model import Ridge, LogisticRegression
@@ -11,13 +12,23 @@ from models import (
 )
 
 
-def derive_deadline_state(due_date: date, workflow_status: str) -> str:
+def get_user_today(tz_name: Optional[str] = "Asia/Kolkata") -> date:
+    """Returns today's calendar date in the user's IANA timezone (safe on UTC cloud servers)."""
+    try:
+        if tz_name:
+            return datetime.now(ZoneInfo(tz_name)).date()
+    except Exception:
+        pass
+    return date.today()
+
+
+def derive_deadline_state(due_date: date, workflow_status: str, today_override: Optional[date] = None) -> str:
     """Separates workflow status from derived deadline condition."""
     if workflow_status == "Completed":
         return "Completed"
     if workflow_status == "Cancelled":
         return "Cancelled"
-    today = date.today()
+    today = today_override or date.today()
     delta = (due_date - today).days
     if delta < 0:
         return "Overdue"
@@ -228,7 +239,7 @@ def get_recommended_next_task(db: Session, user_id: int) -> Optional[Dict]:
 
 
 def get_workload_summary(db: Session, user: User) -> Dict:
-    today = date.today()
+    today = get_user_today(getattr(user, "timezone", "Asia/Kolkata"))
     today_tasks = db.query(Task).filter(
         Task.user_id == user.id,
         Task.due_date == today,
@@ -262,7 +273,7 @@ def get_workload_summary(db: Session, user: User) -> Dict:
 
 
 def update_user_streak_on_complete(db: Session, user: User):
-    today = date.today()
+    today = get_user_today(getattr(user, "timezone", "Asia/Kolkata"))
     yesterday = today - timedelta(days=1)
 
     if user.last_active_date == today:

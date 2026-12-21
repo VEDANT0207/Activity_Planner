@@ -59,6 +59,8 @@ def _migrate_v1_columns():
                 conn.execute(text("ALTER TABLE users ADD COLUMN daily_capacity_minutes INT NOT NULL DEFAULT 480"))
             if 'theme_preference' not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN theme_preference VARCHAR(10) NOT NULL DEFAULT 'light'"))
+            if 'timezone' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata'"))
 
         if 'tasks' in tables:
             task_cols = {c['name'] for c in inspector.get_columns('tasks')}

@@ -19,6 +19,7 @@ class User(Base):
     last_active_date = Column(Date, nullable=True)
     daily_capacity_minutes = Column(Integer, nullable=False, default=480)  # 8 hours default
     theme_preference = Column(String(10), nullable=False, default='light')  # 'light' | 'dark'
+    timezone = Column(String(64), nullable=False, default='Asia/Kolkata')
     created_at = Column(DateTime, default=datetime.utcnow)
 
     categories = relationship('Category', back_populates='user', cascade='all, delete-orphan')

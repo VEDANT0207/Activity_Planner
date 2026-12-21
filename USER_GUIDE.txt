@@ -1,127 +1,38 @@
 ================================================================================
-          SMART DAILY TASK MANAGEMENT SYSTEM - USER'S GUIDE
+                SMARTDAY 2.0 — USER'S SETUP & RUN GUIDE
 ================================================================================
 
-Welcome to the Smart Daily Task Management System (SmartDay). 
-Follow these exact, copy-pasteable terminal commands to run this project 
-on your Windows computer using Command Prompt (cmd.exe).
+Follow these exact steps to run SmartDay 2.0 (FastAPI + MySQL + AI/ML) on Windows.
 
 --------------------------------------------------------------------------------
-1. DO I NEED TO DO ANYTHING FOR THE FRONTEND?
+1. DO I NEED NODE.JS OR FRONTEND BUILD TOOLS?
 --------------------------------------------------------------------------------
-NO! Absolutely nothing. 
-- You do NOT need Node.js, npm, or any frontend build tools.
-- Bootstrap 5, Bootstrap Icons, and Chart.js are loaded automatically via CDN.
-- Python Flask serves all the HTML, CSS, and JS files automatically.
+NO! The modern Light/Dark SPA frontend is served directly by FastAPI using
+Tailwind CSS, Lucide Icons, Chart.js, and SortableJS via CDN.
 
 --------------------------------------------------------------------------------
-2. DO I NEED A VIRTUAL ENVIRONMENT?
+2. QUICK START (COMMAND PROMPT)
 --------------------------------------------------------------------------------
-- It will work WITHOUT a virtual environment (directly in your global Python).
-- However, creating a virtual environment is recommended to keep things clean.
-Both options are shown below. Pick whichever you prefer!
+Step 1: Open cmd.exe and go to the project folder:
+  cd /d "PATH_TO_FOLDER\smart-daily-task-manager"
 
-================================================================================
-                    OPTION A: RUNNING DIRECTLY (FASTEST - NO VIRTUAL ENV)
-================================================================================
+Step 2: (Optional) Activate your Conda / venv environment:
+  conda activate planner_env
 
-Open Windows Command Prompt (cmd.exe) and run these exact commands:
+Step 3: Install Python dependencies:
+  pip install -r backend\requirements.txt
 
-Step 1: Navigate to the project folder
--------------------------------------
-cd /d "PATH_TO_EXTRACTED_FOLDER\smart-daily-task-manager"
+Step 4: Set your MySQL password in backend\.env:
+  - Copy backend\.env.example to backend\.env if needed.
+  - Set DB_PASSWORD=your_mysql_password
 
-(Example: cd /d "C:\Users\YourName\Downloads\smart-daily-task-manager")
+Step 5: Start the FastAPI server:
+  cd backend
+  python -m uvicorn app:app --host 127.0.0.1 --port 5000 --reload
 
+Step 6: Open in your browser:
+  App:      http://127.0.0.1:5000
+  API Docs: http://127.0.0.1:5000/docs
 
-Step 2: Install dependencies
-----------------------------
-pip install -r backend\requirements.txt
-
-
-Step 3: Configure your MySQL Password
--------------------------------------
-1. Open the file: backend\.env  (using Notepad or any editor)
-   If backend\.env is missing, make a copy of backend\.env.example and rename it to backend\.env
-2. Enter your MySQL password:
-   DB_PASSWORD=your_mysql_password
-   (If your MySQL root user does not have any password, leave it empty: DB_PASSWORD= )
-3. Save the file.
-
-
-Step 4: Start the application
------------------------------
-cd backend
-python app.py
-
-
-Step 5: Open your browser
--------------------------
-Go to: http://127.0.0.1:5000
-
-* Done! The database 'task_manager_db' and all required tables will be created 
-  automatically on your MySQL server upon starting!
-
-
-================================================================================
-                    OPTION B: RUNNING WITH A VIRTUAL ENVIRONMENT (CLEANEST)
-================================================================================
-
-Open Windows Command Prompt (cmd.exe):
-
-Step 1: Navigate to the project folder
--------------------------------------
-cd /d "PATH_TO_EXTRACTED_FOLDER\smart-daily-task-manager"
-
-
-Step 2: Create a virtual environment named "venv"
--------------------------------------------------
-python -m venv venv
-
-
-Step 3: Activate the virtual environment
-----------------------------------------
-venv\Scripts\activate
-
-(You will see "(venv)" appear on the left side of your terminal line).
-
-
-Step 4: Install dependencies inside the virtual environment
------------------------------------------------------------
-pip install -r backend\requirements.txt
-
-
-Step 5: Configure your MySQL Password in backend\.env
------------------------------------------------------
-Open backend\.env in Notepad and set your MySQL password:
-DB_PASSWORD=your_mysql_password
-Save and close the file.
-
-
-Step 6: Run the server
-----------------------
-cd backend
-python app.py
-
-
-Step 7: Open your browser
--------------------------
-Go to: http://127.0.0.1:5000
-
-
-================================================================================
-                             TROUBLESHOOTING TIPS
-================================================================================
-
-1. Error: "Access denied for user 'root'@'localhost'"
-   -> Your MySQL password in backend\.env is wrong or missing. 
-   -> Open backend\.env and check that DB_PASSWORD matches what you type in MySQL CLI.
-
-2. Error: "Can't connect to MySQL server on '127.0.0.1'"
-   -> Your MySQL service is not running. 
-   -> Press Windows Key + R, type "services.msc", press Enter, find "MySQL80" 
-      (or MySQL), right-click and select "Start".
-
-3. How to stop the server when done?
-   -> Press Ctrl + C in the Command Prompt window.
+* Or simply double-click run.bat in the main folder!
 ================================================================================

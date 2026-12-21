@@ -1,22 +1,21 @@
-# Smart Daily Task Management System (SmartDay)
+# SmartDay 2.0 — Personal Productivity Intelligence Platform
 
-A full-stack, intelligent daily planning and productivity assistant built with **Python Flask**, **MySQL**, **Bootstrap 5**, and **JavaScript**.
+A modern, full-stack personal productivity platform built with **FastAPI**, **SQLAlchemy (Relational SQL / MySQL 8)**, **Scikit-Learn ML**, and a **Light/Dark Tailwind SPA** with animated planner & idea-constellation visuals.
 
 ---
 
 ## 🌟 Key Features
 
-1. **User Authentication & Isolation:** Secure signup and login with salted password hashing (`werkzeug.security`).
-2. **⚡ Natural Language Quick-Capture Omnibar:** Type tasks naturally like `"Submit project report tomorrow !High #Study ~2h"` and hit Enter to auto-extract priority, duration, category, and dates!
-3. **📊 Interactive Kanban Board with Drag & Drop:** Buttery smooth `SortableJS` board to drag cards between `To Do`, `In Progress`, and `Completed` with live AJAX state updates.
-4. **🎯 Pomodoro "Flow State" Focus Mode:** Built-in deep work timer (25m / 50m / 5m break) with synthesized audio chimes and celebratory confetti when you crush a task.
-5. **🔥 Smart "Next Task" Recommendation:** A pure Python heuristic scoring algorithm that eliminates decision paralysis by calculating urgency, priority, and effort to tell you the single best task to work on next.
-6. **⏱️ Daily Workload & Burnout Capacity Gauge:** Tracks total scheduled hours for today against a healthy 8-hour workday and warns you if you are overscheduled.
-7. **🔥 Productivity Streak Counter:** Duolingo-style streak counter that increments when you complete tasks on time each day.
-8. **Due-Date Auto-Audit:** Automatically checks deadlines upon dashboard load and marks overdue tasks in red.
-9. **One-Click End-of-Day Carry Over:** Reschedule overdue or unfinished tasks to today with one click.
-10. **Completed Tasks Archive:** Dedicated archive with timestamp tracking and one-click task restoration.
-11. **Visual Analytics & Reports:** Interactive charts powered by **Chart.js** (Status doughnut, Priority bar chart, Category allocation).
+1. **Unified `Tasks & Planner` Workspace:** Switch seamlessly between **List**, **Drag-and-Drop Kanban Board**, and **Day Plan** (auto-timeblocking timeline with 15m recharge breaks + capacity overflow tray).
+2. **Smart Task Dialog + Instruction Analyzer:** Create tasks with **Title, Date, Time, Duration, Priority, Category, Schedule Type**, and paste **Instructions / Smart Notes** below to auto-extract priority, duration, and subtasks.
+3. **3-3-3 Rule & Fixed Daily Tasks:** Maintain recurring daily tasks that reset cleanly every morning, support **adjustable daily minutes**, and link directly to an **automatic Pomodoro timer**.
+4. **⚡ Natural Language Quick-Capture Omnibar:** Type `"Review ML notes tomorrow !High #Study ~45m"` and press Enter.
+5. **🤖 Personal ML Engine (`scikit-learn`):**
+   * **Duration Predictor (`Ridge`):** Learns from your logged Focus sessions to detect estimation bias.
+   * **Delay-Risk Classifier (`LogisticRegression`):** Flags tasks with high slippage risk before they go overdue.
+6. **📊 7D / 30D / 1Y Activity & Time Explorer (Insights):** Searchable, frequency-sorted dropdown to track total hours, consistency %, fixed-vs-task balance, and strongest weekdays.
+7. **✨ AI Studio:** Brain-Dump multi-task extractor and Magic Task Breakdown (supports Gemini / Groq API keys with smart offline fallback).
+8. **Timezone-Aware Dates:** Stores each user's IANA timezone (`zoneinfo`) so streaks and "Today" stay accurate even on UTC cloud servers.
 
 ---
 
@@ -26,62 +25,36 @@ A full-stack, intelligent daily planning and productivity assistant built with *
 smart-daily-task-manager/
 │
 ├── backend/
-│   ├── app.py                  # Flask entrypoint & routing logic
-│   ├── config.py               # Database and separate frontend path linking
-│   ├── database.py             # MySQL connector & auto-table creator
-│   ├── logic.py                # Smart scoring engine, workload gauge & streak tracker
-│   ├── requirements.txt        # Backend dependencies
-│   ├── schema.sql              # MySQL DDL schema
-│   ├── .env.example            # Environment template for database credentials
-│   └── .env                    # Local secrets (Ignored in Git)
+│   ├── app.py                  # FastAPI entrypoint & /api/v1/... routes
+│   ├── auth.py                 # Signed session cookies & password hashing
+│   ├── config.py               # Environment & SQLAlchemy DB configuration
+│   ├── database.py             # SQLAlchemy engine, auto-migration & seeding
+│   ├── models.py               # Relational SQL models (User, Task, Subtask, DailyRoutine, etc.)
+│   ├── schemas.py              # Pydantic v2 request/response schemas
+│   ├── ml_engine.py            # Scikit-learn predictors, planner, analytics & 7D/30D/1Y tracker
+│   ├── ai_assistant.py         # Hybrid LLM + deterministic instruction/brain-dump analyzer
+│   ├── schema.sql              # MySQL 8 DDL reference
+│   ├── requirements.txt        # Python dependencies
+│   └── .env.example            # Environment template
 │
 ├── frontend/
-│   ├── templates/              # Bootstrap 5 HTML templates
-│   │   ├── base.html           # Navbar with streak pill, modals, alerts
-│   │   ├── login.html          # Authentication login card
-│   │   ├── register.html       # User registration card
-│   │   ├── dashboard.html      # KPI cards, Hero Next Task, Workload gauge, task table
-│   │   ├── completed.html      # Completed tasks archive & restore actions
-│   │   └── reports.html        # Interactive Chart.js analytics dashboard
+│   ├── index.html              # Modern Light/Dark Tailwind SPA
 │   └── static/
-│       ├── css/
-│       │   └── style.css       # Clean, modern SaaS stylesheet
+│       ├── css/app.css         # Custom animations & studio styling
 │       └── js/
-│           ├── main.js         # Dynamic modal population, alert dismissal
-│           └── reports.js      # Chart.js visualizations (Doughnut, Bar, Polar)
+│           ├── app.js          # SPA client connecting to /api/v1/...
+│           └── creativity-bg.js # Animated idea-constellation background canvas
 │
-├── .gitignore                  # Prevents secrets, cache & virtual env from leaking
-├── README.md                   # Setup guide
-└── Smart_Daily_Task_Manager_Project_Documentation.docx  # Project Documentation file
+├── run.bat                     # 1-Click Windows launcher
+├── USER_GUIDE.txt              # Step-by-step setup guide
+└── README.md
 ```
 
 ---
 
-## 🚀 Quick Setup Guide (For You or Your Friend)
+## 🚀 Quick Start
 
-### 1. Set Up the Environment
-You can use Conda or standard Python venv:
-
-**Using Conda:**
-```bash
-conda create -n planner_env python=3.10 -y
-conda activate planner_env
-pip install -r backend/requirements.txt
-```
-
-**Or Using standard Python venv:**
-```bash
-python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On Mac/Linux:
-source venv/bin/activate
-pip install -r backend/requirements.txt
-```
-
-### 2. Configure Database Credentials
-1. In the `backend/` folder, make sure a `.env` file exists (you can copy `.env.example` to `.env` if not present).
-2. Enter your MySQL password:
+1. **Configure MySQL in `backend/.env`** (copy from `backend/.env.example` if missing):
    ```env
    DB_HOST=127.0.0.1
    DB_PORT=3306
@@ -89,20 +62,13 @@ pip install -r backend/requirements.txt
    DB_PASSWORD=your_mysql_password
    DB_NAME=task_manager_db
    ```
-   *(If your MySQL root user has no password, leave `DB_PASSWORD=` blank).*
-
-### 3. Start the Application
-Run the backend server:
-
-```bash
-cd backend
-python app.py
-```
-
-> **Automatic DB Setup:** You do **not** need to manually run SQL files! `database.py` will automatically create the `task_manager_db` database and all required tables upon starting.
-
-### 4. Open in Browser
-Visit **[http://127.0.0.1:5000](http://127.0.0.1:5000)**:
-1. Click **Register** to create an account.
-2. Default categories (*Work*, *Study*, *Personal*, *Urgent*) are automatically created.
-3. Start adding tasks and exploring the smart features!
+2. **Install dependencies & run:**
+   ```bash
+   pip install -r backend/requirements.txt
+   cd backend
+   python -m uvicorn app:app --host 127.0.0.1 --port 5000 --reload
+   ```
+   *(Or simply double-click `run.bat` on Windows.)*
+3. **Open in Browser:**
+   * **App:** `http://127.0.0.1:5000`
+   * **FastAPI Docs:** `http://127.0.0.1:5000/docs`

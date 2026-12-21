@@ -18,6 +18,7 @@ class UserLogin(BaseModel):
 class UserPreferencesUpdate(BaseModel):
     theme_preference: Optional[str] = Field(None, pattern="^(light|dark)$")
     daily_capacity_minutes: Optional[int] = Field(None, ge=60, le=960)
+    timezone: Optional[str] = Field(None, max_length=64)
 
 
 # --- Categories ---

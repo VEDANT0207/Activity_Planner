@@ -41,6 +41,13 @@ const app = {
             if (this.user.theme_preference) {
                 this.applyTheme(this.user.theme_preference);
             }
+            const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            if (browserTz && browserTz !== this.user.timezone) {
+                this.api('/api/v1/auth/preferences', {
+                    method: 'PATCH',
+                    body: JSON.stringify({ timezone: browserTz })
+                }).catch(() => {});
+            }
             this.showAppShell();
             await this.loadCategories();
             this.navigate('overview');
@@ -410,7 +417,7 @@ const app = {
         document.getElementById('kpiOverdue').textContent = data.kpis.overdue;
         document.getElementById('kpiStreak').textContent = `${data.kpis.streak_count} days`;
 
-        // Sidebar capacity
+        // Sidebar capacity & Daily Pulse Radial Arc
         const wl = data.workload;
         document.getElementById('sidebarCapacityText').textContent = `${wl.planned_hours} / ${wl.capacity_hours} hrs`;
         const bar = document.getElementById('sidebarCapacityBar');
@@ -419,37 +426,72 @@ const app = {
             wl.status_level === 'overload' ? 'bg-rose-500' : wl.status_level === 'heavy' ? 'bg-amber-500' : 'bg-indigo-500'
         }`;
 
-        // Recommended Hero Card
+        const focusPill = document.getElementById('overviewFocusTodayPill');
+        if (focusPill) focusPill.textContent = `${data.kpis.today_focus_minutes || 0}m focused today`;
+
+        const arc = document.getElementById('capacityArcCircle');
+        if (arc) {
+            const circ = 351.86;
+            arc.style.strokeDashoffset = circ * (1 - (wl.percentage / 100));
+            arc.setAttribute('stroke', wl.status_level === 'overload' ? '#f43f5e' : wl.status_level === 'heavy' ? '#f59e0b' : '#6366f1');
+        }
+        const pHours = document.getElementById('pulseHoursText');
+        if (pHours) pHours.textContent = `${wl.planned_hours}h`;
+        const pSub = document.getElementById('pulseCapSub');
+        if (pSub) pSub.textContent = `of ${wl.capacity_hours}h`;
+        const pMsg = document.getElementById('pulseMessage');
+        if (pMsg) pMsg.textContent = wl.message;
+        const pBadge = document.getElementById('pulseStatusBadge');
+        if (pBadge) {
+            pBadge.textContent = wl.status_level === 'overload' ? 'Overloaded' : wl.status_level === 'heavy' ? 'Full Day' : 'Balanced';
+            pBadge.className = `text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                wl.status_level === 'overload'
+                    ? 'bg-rose-50 dark:bg-rose-950 text-rose-600'
+                    : wl.status_level === 'heavy'
+                        ? 'bg-amber-50 dark:bg-amber-950 text-amber-600'
+                        : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600'
+            }`;
+        }
+
+        // North Star Focus Studio Hero Card
         const rec = data.recommended_task;
         const recEl = document.getElementById('recommendedCard');
         if (rec) {
             const riskBadge = rec.risk_level === 'High'
                 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-300">ML Slip Risk: ${rec.risk_score}%</span>`
-                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Score: ${rec.recommendation_score}</span>`;
+                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Focus Score: ${rec.recommendation_score}</span>`;
 
             recEl.innerHTML = `
-                <div>
+                <div class="relative z-10">
                     <div class="flex items-center justify-between gap-2 mb-3">
-                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Recommended Next</span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                            <i data-lucide="compass" class="w-4 h-4 animate-pulse-glow"></i>
+                            <span>North Star · Deep Work</span>
+                        </span>
                         ${riskBadge}
                     </div>
-                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">${this.esc(rec.title)}</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-                        ${rec.priority} priority · ${rec.deadline_state} · ${rec.estimated_minutes} min
-                    </p>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-3 bg-slate-50 dark:bg-slate-800/70 px-3.5 py-2.5 rounded-xl">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">${this.esc(rec.title)}</h2>
+                    <div class="flex flex-wrap items-center gap-2 mt-2.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span class="px-2 py-0.5 rounded-lg bg-white/70 dark:bg-slate-800/70 font-semibold">${rec.priority} priority</span>
+                        <span>·</span>
+                        <span>${rec.deadline_state}</span>
+                        <span>·</span>
+                        <span>${rec.estimated_minutes} min</span>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-4 bg-white/70 dark:bg-slate-800/70 backdrop-blur-sm px-4 py-3 rounded-2xl border border-slate-200/50 dark:border-slate-700/50">
                         💡 ${this.esc(rec.reason)}
                     </p>
                 </div>
-                <div class="flex flex-wrap items-center gap-2.5 mt-5">
-                    <button onclick="app.startFocusOnTask(${rec.id})" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 transition">
-                        Start focus
+                <div class="relative z-10 flex flex-wrap items-center gap-2.5 mt-6">
+                    <button onclick="app.startFocusOnTask(${rec.id})" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 transition">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span>Start Focus</span>
                     </button>
-                    <button onclick="app.completeTask(${rec.id})" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
-                        Mark done
+                    <button onclick="app.completeTask(${rec.id})" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+                        Mark Done
                     </button>
-                    <button onclick="app.quickBreakdown(${rec.id})" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition">
-                        ⚡ Break down
+                    <button onclick="app.quickBreakdown(${rec.id})" class="px-4 py-2.5 rounded-2xl bg-white/80 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 text-xs font-semibold border border-slate-200/60 dark:border-slate-700 transition">
+                        ⚡ Break Down
                     </button>
                 </div>
             `;
