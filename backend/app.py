@@ -29,6 +29,10 @@ from schemas import (
 from integrations.telegram.account_linking import (
     generate_link_token, get_telegram_status, unlink_telegram_account
 )
+from integrations.telegram.webhook import router as telegram_webhook_router
+from integrations.telegram.bot import (
+    start_telegram_bot, stop_telegram_bot, get_bot_username
+)
 from auth import (
     hash_password, verify_password, set_session_cookie,
     clear_session_cookie, get_current_user
@@ -48,7 +52,11 @@ from ai_assistant import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
-    yield
+    await start_telegram_bot()
+    try:
+        yield
+    finally:
+        await stop_telegram_bot()
 
 
 app = FastAPI(
@@ -61,6 +69,8 @@ app = FastAPI(
 # Mount static assets
 if os.path.isdir(Config.STATIC_DIR):
     app.mount("/static", StaticFiles(directory=Config.STATIC_DIR), name="static")
+
+app.include_router(telegram_webhook_router)
 
 
 def _serialize_task(db: Session, user_id: int, t: Task) -> dict:
@@ -1000,7 +1010,11 @@ def add_commitments_bulk(
 # -------------------------------------------------------------
 @app.get("/api/v1/telegram/status")
 def telegram_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return get_telegram_status(db, current_user)
+    data = get_telegram_status(db, current_user)
+    data["bot_configured"] = bool(Config.TELEGRAM_BOT_TOKEN)
+    data["bot_username"] = get_bot_username()
+    data["bot_mode"] = Config.TELEGRAM_MODE
+    return data
 
 
 @app.post("/api/v1/telegram/link-token")
@@ -1152,7 +1166,11 @@ def ai_approve_tasks(
 # -------------------------------------------------------------
 @app.get("/api/v1/telegram/status")
 def telegram_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return get_telegram_status(db, current_user)
+    data = get_telegram_status(db, current_user)
+    data["bot_configured"] = bool(Config.TELEGRAM_BOT_TOKEN)
+    data["bot_username"] = get_bot_username()
+    data["bot_mode"] = Config.TELEGRAM_MODE
+    return data
 
 
 @app.post("/api/v1/telegram/link-token")

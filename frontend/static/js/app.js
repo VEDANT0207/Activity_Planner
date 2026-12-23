@@ -827,6 +827,18 @@ const app = {
         const statusEl = document.getElementById('tgLinkStatusText');
         const badgeEl = document.getElementById('tgLinkBadge');
         const unlinkBtn = document.getElementById('tgUnlinkBtn');
+        const botHint = document.getElementById('tgBotConfigHint');
+        if (botHint) {
+            if (st.bot_configured && st.bot_username) {
+                botHint.innerHTML = `Bot: <a href="https://t.me/${this.esc(st.bot_username)}" target="_blank" class="circadian-accent-text font-semibold hover:underline">@${this.esc(st.bot_username)}</a> (${this.esc(st.bot_mode)} mode)`;
+                botHint.classList.remove('hidden');
+            } else if (!st.bot_configured) {
+                botHint.textContent = 'Add TELEGRAM_BOT_TOKEN from @BotFather in backend/.env to start the bot.';
+                botHint.classList.remove('hidden');
+            } else {
+                botHint.classList.add('hidden');
+            }
+        }
         if (st.linked) {
             const handle = st.telegram_username ? `@${st.telegram_username}` : (st.telegram_first_name || `ID ${st.telegram_user_id}`);
             statusEl.textContent = `Linked cleanly to ${handle}`;

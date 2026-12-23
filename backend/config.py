@@ -42,6 +42,12 @@ class Config:
     GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
     GROQ_API_KEY = os.getenv('GROQ_API_KEY', '').strip()
 
+    # Telegram Bot Integration (Official Bot API)
+    TELEGRAM_BOT_TOKEN = os.getenv('TELEGRAM_BOT_TOKEN', '').strip()
+    TELEGRAM_MODE = os.getenv('TELEGRAM_MODE', 'polling').strip().lower()  # polling | webhook | off
+    TELEGRAM_WEBHOOK_SECRET = os.getenv('TELEGRAM_WEBHOOK_SECRET', '').strip()
+    TELEGRAM_BOT_USERNAME = os.getenv('TELEGRAM_BOT_USERNAME', '').strip().lstrip('@')
+
     # Frontend Paths
     FRONTEND_DIR = os.path.abspath(os.path.join(BASE_DIR, '..', 'frontend'))
     STATIC_DIR = os.path.join(FRONTEND_DIR, 'static')
