@@ -1,50 +1,241 @@
 /* ==============================================================
-   SmartDay 2.0 — Modern Creative UI Styles & Animations
+   SmartDay 2.0 — Circadian Nature Horizon & Editorial Studio CSS
    ============================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
 :root {
-    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
+    --font-editorial: 'Fraunces', Georgia, serif;
+    --sky-top: #bae6fd;
+    --sky-mid: #e0f2fe;
+    --sky-bot: #f0fdf4;
+    --sidebar-bg: #132a2e;
+    --text-primary: #0f2922;
+    --text-secondary: #335c50;
+    --text-muted: #4b7568;
+    --card-bg: rgba(255, 255, 255, 0.88);
+    --card-sub-bg: rgba(240, 253, 244, 0.86);
+    --card-border: rgba(16, 185, 129, 0.22);
+    --pill-bg: rgba(255, 255, 255, 0.84);
+    --accent-primary: #047857;
+    --accent-primary-hover: #065f46;
+    --accent-soft-bg: rgba(209, 250, 229, 0.82);
+    --accent-soft-text: #065f46;
+    --cta-bg: #0f2922;
+    --cta-text: #ffffff;
+    --input-bg: rgba(255, 255, 255, 0.92);
+    --input-border: rgba(16, 185, 129, 0.28);
+    color-scheme: light;
+}
+
+/* Morning (05:00 - 11:59): Crisp Sky & Fresh Sage */
+html[data-circadian="morning"] {
+    --text-primary: #0f2922;
+    --text-secondary: #285247;
+    --text-muted: #456e62;
+    --card-bg: rgba(255, 255, 255, 0.88);
+    --card-sub-bg: rgba(236, 253, 245, 0.86);
+    --card-border: rgba(16, 185, 129, 0.24);
+    --pill-bg: rgba(255, 255, 255, 0.84);
+    --accent-primary: #047857;
+    --accent-primary-hover: #065f46;
+    --accent-soft-bg: rgba(209, 250, 229, 0.85);
+    --accent-soft-text: #065f46;
+    --cta-bg: #0f2922;
+    --cta-text: #ffffff;
+    --input-bg: rgba(255, 255, 255, 0.94);
+    --input-border: rgba(16, 185, 129, 0.28);
+    color-scheme: light;
+}
+
+/* Afternoon (12:00 - 16:59): Soft Mist-Blue & Low-Glare Slate */
+html[data-circadian="afternoon"] {
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #475569;
+    --card-bg: rgba(255, 255, 255, 0.90);
+    --card-sub-bg: rgba(241, 245, 249, 0.88);
+    --card-border: rgba(148, 163, 184, 0.30);
+    --pill-bg: rgba(255, 255, 255, 0.86);
+    --accent-primary: #0284c7;
+    --accent-primary-hover: #0369a1;
+    --accent-soft-bg: rgba(224, 242, 254, 0.88);
+    --accent-soft-text: #075985;
+    --cta-bg: #1e293b;
+    --cta-text: #ffffff;
+    --input-bg: rgba(255, 255, 255, 0.95);
+    --input-border: rgba(148, 163, 184, 0.36);
+    color-scheme: light;
+}
+
+/* Evening (17:00 - 20:29): Warm Sunset Cream & Terracotta-Plum */
+html[data-circadian="evening"] {
+    --text-primary: #2d1624;
+    --text-secondary: #5c2e42;
+    --text-muted: #7a465b;
+    --card-bg: rgba(255, 246, 241, 0.88);
+    --card-sub-bg: rgba(254, 232, 222, 0.82);
+    --card-border: rgba(244, 114, 182, 0.24);
+    --pill-bg: rgba(255, 245, 240, 0.82);
+    --accent-primary: #be123c;
+    --accent-primary-hover: #9f1239;
+    --accent-soft-bg: rgba(255, 228, 230, 0.88);
+    --accent-soft-text: #9f1239;
+    --cta-bg: #6b213e;
+    --cta-text: #ffffff;
+    --input-bg: rgba(255, 250, 247, 0.94);
+    --input-border: rgba(244, 114, 182, 0.32);
+    color-scheme: light;
+}
+
+/* Night (20:30 - 04:59): Deep Twilight Indigo & Moonlit Glass */
+html[data-circadian="night"] {
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --card-bg: rgba(15, 23, 42, 0.84);
+    --card-sub-bg: rgba(30, 41, 59, 0.80);
+    --card-border: rgba(129, 140, 248, 0.24);
+    --pill-bg: rgba(15, 23, 42, 0.78);
+    --accent-primary: #6366f1;
+    --accent-primary-hover: #818cf8;
+    --accent-soft-bg: rgba(49, 46, 129, 0.65);
+    --accent-soft-text: #c7d2fe;
+    --cta-bg: #4f46e5;
+    --cta-text: #ffffff;
+    --input-bg: rgba(30, 41, 59, 0.90);
+    --input-border: rgba(99, 102, 241, 0.34);
+    color-scheme: dark;
 }
 
 body {
     font-family: var(--font-sans);
-    transition: background-color 0.3s ease, color 0.3s ease;
+    color: var(--text-primary);
+    transition: background-color 0.6s ease, color 0.4s ease;
     overflow-x: hidden;
 }
 
-h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
+.font-editorial {
+    font-family: var(--font-editorial);
 }
 
-/* Artistic Background Canvas */
+.font-display {
+    font-family: var(--font-sans);
+}
+
+/* Semantic Circadian Surface & Text Utilities */
+.circadian-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-primary);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    transition: background-color 0.45s ease, border-color 0.45s ease, color 0.35s ease;
+}
+
+.circadian-subcard {
+    background: var(--card-sub-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-primary);
+    transition: background-color 0.45s ease, border-color 0.45s ease, color 0.35s ease;
+}
+
+.circadian-pill {
+    background: var(--pill-bg);
+    border: 1px solid var(--card-border);
+    color: var(--text-primary);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    transition: background-color 0.45s ease, border-color 0.45s ease, color 0.35s ease;
+}
+
+.circadian-cta {
+    background: var(--cta-bg);
+    color: var(--cta-text);
+    transition: background-color 0.3s ease, opacity 0.2s ease;
+}
+
+.circadian-cta:hover {
+    opacity: 0.92;
+}
+
+.circadian-accent-btn {
+    background: var(--accent-primary);
+    color: #ffffff;
+    transition: background-color 0.25s ease;
+}
+
+.circadian-accent-btn:hover {
+    background: var(--accent-primary-hover);
+}
+
+.circadian-accent-text {
+    color: var(--accent-primary);
+}
+
+html[data-circadian="night"] .circadian-accent-text {
+    color: #a5b4fc;
+}
+
+.circadian-muted {
+    color: var(--text-muted);
+}
+
+.circadian-secondary {
+    color: var(--text-secondary);
+}
+
+.circadian-input {
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    color: var(--text-primary);
+}
+
+.circadian-input::placeholder {
+    color: var(--text-muted);
+    opacity: 0.85;
+}
+
+/* Circadian Sky Backdrop */
+#circadianBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 45%, var(--sky-bot) 100%);
+    transition: background 0.8s ease;
+}
+
 #creativityCanvas {
     position: fixed;
     inset: 0;
     width: 100vw;
     height: 100vh;
-    z-index: 0;
+    z-index: 1;
     pointer-events: none;
-    opacity: 0.75;
+    opacity: 0.45;
 }
 
-/* Glass & Elevated Surfaces */
 .glass-surface {
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
 }
 
-/* Gentle Float Animation for Planner/Idea Illustrations */
+/* Botanical & Celestial Animations */
 @keyframes floatSlow {
     0%, 100% { transform: translateY(0px) rotate(0deg); }
-    50% { transform: translateY(-8px) rotate(1.5deg); }
+    50% { transform: translateY(-7px) rotate(1.5deg); }
 }
 
-@keyframes pulseGlow {
-    0%, 100% { opacity: 0.7; transform: scale(1); }
-    50% { opacity: 1; transform: scale(1.08); }
+@keyframes sunPulse {
+    0%, 100% { transform: scale(1); opacity: 0.9; }
+    50% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes leafSway {
+    0%, 100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2.5deg); }
 }
 
 @keyframes fadeSlideUp {
@@ -52,26 +243,18 @@ h1, h2, h3, h4, .font-display {
     to { opacity: 1; transform: translateY(0); }
 }
 
-.animate-float-slow {
-    animation: floatSlow 6s ease-in-out infinite;
-}
+.animate-float-slow { animation: floatSlow 6s ease-in-out infinite; }
+.animate-sun-pulse { animation: sunPulse 5s ease-in-out infinite; transform-origin: center; }
+.animate-leaf-sway { animation: leafSway 6s ease-in-out infinite; transform-origin: bottom left; }
+.animate-pulse-glow { animation: sunPulse 3.2s ease-in-out infinite; }
+.view-enter { animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 
-.animate-pulse-glow {
-    animation: pulseGlow 3.2s ease-in-out infinite;
-}
-
-.view-enter {
-    animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Focus Timer SVG Ring */
 .timer-ring-circle {
     transition: stroke-dashoffset 0.8s linear;
     transform: rotate(-90deg);
     transform-origin: 50% 50%;
 }
 
-/* Kanban Drag Ghost */
 .sortable-ghost {
     opacity: 0.4;
     border: 2px dashed #6366f1 !important;
@@ -79,17 +262,7 @@ h1, h2, h3, h4, .font-display {
 }
 
 /* Custom Scrollbar */
-::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
-}
-::-webkit-scrollbar-track {
-    background: transparent;
-}
-::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.35);
-    border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.6);
-}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }

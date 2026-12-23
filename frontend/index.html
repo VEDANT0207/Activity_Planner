@@ -37,7 +37,36 @@
 
     <link rel="stylesheet" href="/static/css/app.css">
 </head>
-<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen selection:bg-indigo-500 selection:text-white">
+<body class="min-h-screen selection:bg-indigo-500 selection:text-white">
+
+    <!-- Circadian Nature & Sky SVG Horizon -->
+    <div id="circadianBackdrop">
+        <svg id="horizonSvg" class="w-full h-full object-cover" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+            <!-- Stars (visible at Night) -->
+            <g id="horizonStars" opacity="0">
+                <circle cx="220" cy="110" r="1.8" fill="white"/>
+                <circle cx="480" cy="70" r="1.4" fill="white"/>
+                <circle cx="710" cy="130" r="2" fill="white"/>
+                <circle cx="960" cy="85" r="1.5" fill="white"/>
+                <circle cx="1180" cy="140" r="1.8" fill="white"/>
+                <circle cx="1310" cy="65" r="1.3" fill="white"/>
+            </g>
+            <!-- Sun / Moon -->
+            <circle id="horizonCelestialGlow" class="animate-sun-pulse" cx="1020" cy="210" r="78" fill="#fde68a" fill-opacity="0.32"/>
+            <circle id="horizonCelestial" cx="1020" cy="210" r="38" fill="#fef08a" fill-opacity="0.92"/>
+            <!-- Back Mountain Layer -->
+            <path id="hillBack" d="M0 440 Q 260 320 520 400 T 1040 350 T 1440 410 L 1440 900 L 0 900 Z" fill="#6ee7b7" fill-opacity="0.28"/>
+            <!-- Mid Mountain Layer -->
+            <path id="hillMid" d="M0 540 Q 320 420 680 510 T 1220 440 T 1440 500 L 1440 900 L 0 900 Z" fill="#34d399" fill-opacity="0.32"/>
+            <!-- Front Foreground Hill -->
+            <path id="hillFront" d="M0 660 Q 380 560 760 640 T 1440 590 L 1440 900 L 0 900 Z" fill="#10b981" fill-opacity="0.26"/>
+            <!-- Subtle Botanical Leaves -->
+            <g class="animate-leaf-sway" opacity="0.35">
+                <path id="leafAccent" d="M1320 260 Q 1370 190 1420 210 Q 1380 270 1320 260 Z" fill="#059669"/>
+                <path d="M1360 290 Q 1410 240 1440 260 Q 1405 305 1360 290 Z" fill="#059669"/>
+            </g>
+        </svg>
+    </div>
 
     <!-- Artistic Animated Background Canvas -->
     <canvas id="creativityCanvas"></canvas>
@@ -151,18 +180,18 @@
          ========================================================= -->
     <div id="appShell" class="relative z-10 min-h-screen flex hidden">
 
-        <!-- Left Sidebar -->
-        <aside id="sidebar" class="w-64 shrink-0 bg-white/85 dark:bg-slate-900/85 glass-surface border-r border-slate-200/80 dark:border-slate-800 flex flex-col justify-between p-5 hidden lg:flex">
+        <!-- Left Sidebar (Image 1 Rich Organic Dark Surface) -->
+        <aside id="sidebar" class="w-64 shrink-0 text-white/90 glass-surface border-r border-white/10 flex flex-col justify-between p-5 hidden lg:flex transition-colors duration-500" style="background: var(--sidebar-bg);">
             <div>
                 <!-- Brand -->
                 <div class="px-2 mb-6">
                     <div class="flex items-center gap-2.5">
-                        <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/30">
+                        <span class="w-9 h-9 rounded-xl bg-white/15 text-amber-300 flex items-center justify-center shadow-md">
                             <i data-lucide="sparkles" class="w-5 h-5 animate-pulse-glow"></i>
                         </span>
                         <div>
-                            <div class="font-display font-extrabold text-lg tracking-tight leading-none">SMARTDAY</div>
-                            <div class="text-[11px] font-semibold tracking-wider text-slate-400 uppercase mt-1">Personal Workspace</div>
+                            <div class="font-editorial font-bold text-lg tracking-tight leading-none text-white">SmartDay</div>
+                            <div class="text-[11px] font-semibold tracking-wider text-white/50 uppercase mt-1">v2.0 Studio</div>
                         </div>
                     </div>
                 </div>
@@ -170,8 +199,8 @@
                 <!-- Navigation -->
                 <nav class="space-y-1.5" id="sidebarNav">
                     <button data-route="overview" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
-                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-                        <span>Overview</span>
+                        <i data-lucide="home" class="w-4 h-4"></i>
+                        <span>Home</span>
                     </button>
                     <button data-route="tasks" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
                         <i data-lucide="calendar-check-2" class="w-4 h-4"></i>
@@ -186,31 +215,44 @@
                         <span>Insights</span>
                     </button>
                     <button data-route="ai" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
-                        <i data-lucide="wand-2" class="w-4 h-4 text-indigo-500"></i>
+                        <i data-lucide="wand-2" class="w-4 h-4 text-amber-300"></i>
                         <span>AI Assistant</span>
                     </button>
                 </nav>
             </div>
 
-            <!-- Sidebar Footer: Daily Capacity + Theme + Logout -->
+            <!-- Sidebar Footer: Daily Capacity + Circadian Mood + Logout -->
             <div class="space-y-3">
-                <div class="p-4 rounded-2xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700/60">
-                    <div class="text-[11px] font-bold tracking-wider uppercase text-slate-400">Daily Capacity</div>
-                    <div class="text-lg font-bold mt-1" id="sidebarCapacityText">0.0 / 8.0 hrs</div>
-                    <div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full mt-2 overflow-hidden">
-                        <div id="sidebarCapacityBar" class="h-full bg-indigo-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                <div class="p-4 rounded-2xl bg-white/10 border border-white/10">
+                    <div class="text-[11px] font-bold tracking-wider uppercase text-white/60">Study Capacity</div>
+                    <div class="text-lg font-bold mt-1 text-white" id="sidebarCapacityText">0.0 / 8.0 hrs</div>
+                    <div class="w-full h-2 bg-white/15 rounded-full mt-2 overflow-hidden">
+                        <div id="sidebarCapacityBar" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
                     </div>
                 </div>
 
-                <div class="flex items-center justify-between px-1 pt-1">
-                    <button id="themeToggleBtn" class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition">
-                        <i id="themeIcon" data-lucide="moon" class="w-3.5 h-3.5"></i>
-                        <span id="themeLabel">Dark</span>
+                <div class="space-y-2 pt-1">
+                    <button id="openTelegramModalBtn" type="button"
+                            class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/15 transition">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="send" class="w-3.5 h-3.5 text-sky-300"></i>
+                            <span>Telegram Agent</span>
+                        </span>
+                        <span id="sidebarTgStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
                     </button>
-                    <button id="logoutBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
-                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                        <span>Logout</span>
-                    </button>
+                    <div class="flex items-center justify-between gap-2">
+                        <select id="circadianMoodSelect" title="Time-of-day nature theme"
+                                class="flex-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 text-white border border-white/15 outline-none">
+                            <option value="auto" class="text-slate-900">🌗 Auto (Time)</option>
+                            <option value="morning" class="text-slate-900">🌅 Morning Sky</option>
+                            <option value="afternoon" class="text-slate-900">☀️ Afternoon</option>
+                            <option value="evening" class="text-slate-900">🌇 Evening Sunset</option>
+                            <option value="night" class="text-slate-900">🌙 Night Stars</option>
+                        </select>
+                        <button id="logoutBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition" title="Logout">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
         </aside>
@@ -238,14 +280,32 @@
                 </div>
             </div>
 
-            <!-- Top Greeting & Quick Action Header -->
-            <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+            <!-- Top Editorial Greeting & Status Header -->
+            <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
                 <div>
-                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight" id="pageGreeting">Good morning</h1>
-                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1" id="pageSubtitle">Here is your day at a glance.</p>
+                    <h1 class="font-editorial text-3xl sm:text-4xl font-bold tracking-tight" id="pageGreeting">Good morning!</h1>
+                    <p class="text-sm circadian-secondary mt-1" id="pageSubtitle">Consistency today builds the freedom you want tomorrow.</p>
                 </div>
-                <div class="flex items-center gap-3">
-                    <button id="openNewTaskBtn" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 transition">
+
+                <!-- 4 Glass KPI Pills + New Task CTA (Image 1 Header Style) -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="px-3.5 py-2 rounded-2xl circadian-pill shadow-sm text-center min-w-[76px]">
+                        <div class="text-lg font-extrabold leading-none" id="kpiActive">0</div>
+                        <div class="text-[10px] font-semibold uppercase tracking-wider circadian-muted mt-1">Active</div>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-2xl circadian-pill shadow-sm text-center min-w-[76px]">
+                        <div class="text-lg font-extrabold leading-none text-amber-600 dark:text-amber-400" id="kpiDueToday">0</div>
+                        <div class="text-[10px] font-semibold uppercase tracking-wider circadian-muted mt-1">Due Today</div>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-2xl circadian-pill shadow-sm text-center min-w-[76px]">
+                        <div class="text-lg font-extrabold leading-none text-rose-600 dark:text-rose-400" id="kpiOverdue">0</div>
+                        <div class="text-[10px] font-semibold uppercase tracking-wider circadian-muted mt-1">Overdue</div>
+                    </div>
+                    <div class="px-3.5 py-2 rounded-2xl circadian-pill shadow-sm text-center min-w-[82px]">
+                        <div class="text-lg font-extrabold leading-none text-emerald-600 dark:text-emerald-400">🔥 <span id="kpiStreak">0</span></div>
+                        <div class="text-[10px] font-semibold uppercase tracking-wider circadian-muted mt-1">Streak</div>
+                    </div>
+                    <button id="openNewTaskBtn" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl circadian-cta font-semibold text-sm shadow-lg transition">
                         <i data-lucide="plus" class="w-4 h-4"></i>
                         <span>New task</span>
                     </button>
@@ -253,122 +313,176 @@
             </header>
 
             <!-- Quick Capture Omnibar (Always handy, clean & spacious) -->
-            <form id="quickAddForm" class="mb-8 bg-white/90 dark:bg-slate-900/90 glass-surface rounded-2xl border border-slate-200/80 dark:border-slate-800 p-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-500/40 transition">
+            <form id="quickAddForm" class="mb-8 circadian-card rounded-2xl p-2.5 shadow-sm focus-within:ring-2 focus-within:ring-indigo-500/40 transition">
                 <div class="flex items-center gap-3">
                     <span class="pl-2 text-amber-500">
                         <i data-lucide="zap" class="w-5 h-5"></i>
                     </span>
                     <input id="quickAddInput" type="text" required
                            placeholder="Quick capture: &quot;Review ML notes tomorrow !High #Study ~45m&quot; — press Enter"
-                           class="w-full bg-transparent outline-none text-sm py-1.5 placeholder:text-slate-400">
-                    <button type="submit" class="px-4 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold hover:opacity-90 transition shrink-0">
+                           class="w-full bg-transparent outline-none text-sm py-1.5 placeholder:opacity-60">
+                    <button type="submit" class="px-4 py-1.5 rounded-xl circadian-cta text-xs font-semibold transition shrink-0">
                         Add
                     </button>
                 </div>
             </form>
 
             <!-- =====================================================
-                 VIEW 1: OVERVIEW (CREATIVE BENTO STUDIO)
+                 VIEW 1: HOME OVERVIEW (IMAGE 1 CALM 3-COLUMN STUDIO)
                  ===================================================== -->
-            <section id="view-overview" class="space-y-6 view-enter">
+            <section id="view-overview" class="view-enter">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
-                <!-- 1. Sleek 3-3-3 Momentum & Status Strip -->
-                <div class="flex flex-wrap items-center justify-between gap-3 bg-white/80 dark:bg-slate-900/80 glass-surface px-5 py-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300">
-                            <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-                            <span>Active: <strong id="kpiActive">0</strong></span>
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
-                            <span>Due Today: <strong id="kpiDueToday">0</strong></span>
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300">
-                            <span>Overdue: <strong id="kpiOverdue">0</strong></span>
-                        </span>
-                    </div>
-                    <div class="flex items-center gap-3 text-xs font-semibold">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                            🔥 <span id="kpiStreak">0 days</span> streak
-                        </span>
-                        <span class="text-slate-400 hidden sm:inline" id="overviewFocusTodayPill">0m focused today</span>
-                    </div>
-                </div>
-
-                <!-- 2. Asymmetric Bento Hero: North Star Studio (8) + Radial Pulse Ring (4) -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                    <!-- North Star Focus Studio -->
-                    <div class="lg:col-span-8 relative overflow-hidden rounded-3xl p-7 border border-indigo-200/70 dark:border-indigo-900/60 bg-gradient-to-br from-white via-indigo-50/40 to-violet-50/50 dark:from-slate-900 dark:via-indigo-950/40 dark:to-slate-900 shadow-sm flex flex-col justify-between" id="recommendedCard">
-                        <div class="text-sm text-slate-400">Loading your North Star...</div>
-                    </div>
-
-                    <!-- Daily Pulse: Animated Radial Capacity Arc -->
-                    <div class="lg:col-span-4 bg-white/90 dark:bg-slate-900/90 glass-surface rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col items-center justify-between text-center">
-                        <div class="w-full flex items-center justify-between">
-                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Daily Pulse</span>
-                            <span id="pulseStatusBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-600">Balanced</span>
-                        </div>
-
-                        <div class="relative w-36 h-36 my-3 flex items-center justify-center">
-                            <svg class="w-full h-full" viewBox="0 0 140 140">
-                                <circle cx="70" cy="70" r="56" stroke="currentColor" class="text-slate-100 dark:text-slate-800" stroke-width="11" fill="none"/>
-                                <circle id="capacityArcCircle" class="timer-ring-circle" cx="70" cy="70" r="56"
-                                        stroke="#6366f1" stroke-width="11" stroke-linecap="round" fill="none"
-                                        stroke-dasharray="351.86" stroke-dashoffset="351.86"/>
-                            </svg>
-                            <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                <span id="pulseHoursText" class="text-xl font-extrabold font-display">0.0h</span>
-                                <span id="pulseCapSub" class="text-[11px] text-slate-400">of 8.0h</span>
-                            </div>
-                        </div>
-
-                        <p id="pulseMessage" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Planning your capacity...</p>
-                    </div>
-                </div>
-
-                <!-- 3. Bottom Bento Grid: Today's Tasks + Weekly Rhythm (7) & Fixed Daily (5) -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                    <div class="lg:col-span-7 space-y-5">
-                        <!-- Today's Dynamic Tasks (3-3-3 Focus) -->
-                        <div class="bg-white/90 dark:bg-slate-900/90 glass-surface rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
-                            <div class="flex items-center justify-between mb-4">
-                                <div class="flex items-center gap-2">
-                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Today's 3-3-3 Queue</h3>
-                                    <span id="overview333Badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300">Top 3</span>
+                    <!-- COLUMN 1 (4 cols): Today's Priority + Fixed Daily Checklist -->
+                    <div class="lg:col-span-4 circadian-card rounded-3xl p-5 shadow-lg flex flex-col justify-between space-y-5">
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <h3 class="font-bold text-base flex items-center gap-2">
+                                        <i data-lucide="target" class="w-4 h-4 text-rose-500"></i>
+                                        <span>Today's Priority</span>
+                                    </h3>
+                                    <p class="text-[11px] circadian-muted">Top tasks & 3-3-3 focus picked for you</p>
                                 </div>
-                                <button onclick="app.navigate('tasks')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Open Workspace →</button>
+                                <button onclick="app.navigate('tasks')" class="text-xs font-semibold circadian-muted hover:opacity-100">→</button>
                             </div>
-                            <div id="overviewTodayList" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+
+                            <!-- North Star Top Pick -->
+                            <div id="recommendedCard" class="p-3.5 rounded-2xl circadian-subcard"></div>
+
+                            <!-- Top 3 Quick Tasks -->
+                            <div id="overviewTodayList" class="space-y-2"></div>
+
+                            <!-- Fixed Daily Checklist -->
+                            <div class="pt-3 border-t border-slate-300/40 dark:border-slate-700/60">
+                                <div class="flex items-center justify-between mb-2.5">
+                                    <span class="text-xs font-bold uppercase tracking-wider circadian-muted">Fixed Daily</span>
+                                    <div class="flex items-center gap-2">
+                                        <span id="overviewFixedProgress" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">0/0</span>
+                                        <button onclick="app.openFixedDailyManager()" class="text-[11px] font-semibold circadian-accent-text hover:underline">Manage</button>
+                                    </div>
+                                </div>
+                                <div id="overviewFixedList" class="space-y-2"></div>
+                            </div>
                         </div>
 
-                        <!-- Weekly Rhythm -->
-                        <div class="bg-white/90 dark:bg-slate-900/90 glass-surface rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
-                            <div class="flex items-center justify-between mb-3">
-                                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Weekly Rhythm</span>
-                                <span class="text-xs text-slate-400">Completions / day</span>
+                        <button onclick="app.navigate('tasks')" class="w-full py-2.5 rounded-2xl circadian-cta text-xs font-semibold transition flex items-center justify-center gap-2">
+                            <span>View All Tasks & Board</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- COLUMN 2 (4 cols): Daily Schedule & Capacity -->
+                    <div class="lg:col-span-4 circadian-card rounded-3xl p-5 shadow-lg flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <div>
+                                    <h3 class="font-bold text-base flex items-center gap-2">
+                                        <i data-lucide="calendar-days" class="w-4 h-4 circadian-accent-text"></i>
+                                        <span>Daily Schedule</span>
+                                    </h3>
+                                    <p class="text-[11px] circadian-muted" id="pulseMessage">Your true study windows today</p>
+                                </div>
+                                <div class="text-right">
+                                    <span id="pulseStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Balanced</span>
+                                </div>
                             </div>
-                            <div class="h-32">
+
+                            <!-- Capacity Bar -->
+                            <div class="p-3 rounded-2xl circadian-subcard mb-3">
+                                <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+                                    <span>Study Budget: <strong id="pulseHoursText">0.0h</strong> <span id="pulseCapSub" class="circadian-muted">of 8.0h</span></span>
+                                    <span id="overviewCapPct" class="text-emerald-600 dark:text-emerald-400">0%</span>
+                                </div>
+                                <div class="w-full h-2 bg-slate-300/60 dark:bg-slate-700 rounded-full overflow-hidden">
+                                    <div id="overviewCapBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                                <div id="tomorrowPreviewPill" class="mt-2 text-[11px] font-medium circadian-secondary">Tomorrow: calculating...</div>
+                            </div>
+
+                            <!-- Today's Timeline Preview -->
+                            <div id="overviewScheduleList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
+                        </div>
+
+                        <div class="flex items-center gap-2 pt-2">
+                            <button onclick="app.generateTodayFromOverview()" class="flex-1 py-2 rounded-xl circadian-accent-btn text-xs font-semibold transition">
+                                ✨ Auto-Plan Today
+                            </button>
+                            <button onclick="app.openScheduleModal()" class="px-3.5 py-2 rounded-xl circadian-subcard text-xs font-semibold hover:opacity-85 transition">
+                                Timetable
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- COLUMN 3 (4 cols): Live Focus Session + Productivity Insights -->
+                    <div class="lg:col-span-4 flex flex-col gap-5">
+                        <!-- Mini Focus Session Widget -->
+                        <div class="circadian-card rounded-3xl p-5 shadow-lg flex flex-col items-center text-center">
+                            <div class="w-full flex items-center justify-between mb-2">
+                                <h3 class="font-bold text-base flex items-center gap-2">
+                                    <i data-lucide="timer" class="w-4 h-4 text-amber-500"></i>
+                                    <span>Focus Session</span>
+                                </h3>
+                                <button onclick="app.navigate('focus')" class="text-xs font-semibold circadian-accent-text hover:underline">Full Mode →</button>
+                            </div>
+
+                            <div class="relative w-32 h-32 my-2 flex items-center justify-center">
+                                <svg class="w-full h-full" viewBox="0 0 140 140">
+                                    <circle cx="70" cy="70" r="56" stroke="currentColor" class="text-slate-300/60 dark:text-slate-700" stroke-width="9" fill="none"/>
+                                    <circle id="miniFocusRing" class="timer-ring-circle" cx="70" cy="70" r="56"
+                                            stroke="#f59e0b" stroke-width="9" stroke-linecap="round" fill="none"
+                                            stroke-dasharray="351.86" stroke-dashoffset="0"/>
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                    <span class="text-[10px] font-bold uppercase circadian-muted">Deep Focus</span>
+                                    <span id="miniFocusDigits" class="text-2xl font-extrabold font-mono">25:00</span>
+                                </div>
+                            </div>
+
+                            <div class="text-xs circadian-secondary truncate max-w-full mb-3" id="miniFocusTaskLabel">Ready to focus on your top task</div>
+                            <div class="flex items-center gap-2">
+                                <button id="miniFocusStartBtn" onclick="app.startRecommendedFocus()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-sm transition">
+                                    Start 25m
+                                </button>
+                                <button onclick="app.navigate('focus')" class="px-3 py-1.5 rounded-xl circadian-subcard text-xs font-semibold transition">
+                                    Custom
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Productivity Insights Card -->
+                        <div class="flex-1 circadian-card rounded-3xl p-5 shadow-lg flex flex-col justify-between space-y-3">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-base flex items-center gap-2">
+                                    <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i>
+                                    <span>Productivity Insights</span>
+                                </h3>
+                                <button onclick="app.navigate('insights')" class="text-xs font-semibold circadian-muted hover:opacity-100">7D/30D/1Y →</button>
+                            </div>
+
+                            <div class="space-y-2.5">
+                                <div class="p-3 rounded-2xl circadian-subcard flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xl font-extrabold" id="ovCompletionRate">0%</div>
+                                        <div class="text-[11px] circadian-muted">Completion Rate</div>
+                                    </div>
+                                    <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400" id="ovCompletedCount">0 done</span>
+                                </div>
+                                <div class="p-3 rounded-2xl circadian-subcard flex items-center justify-between">
+                                    <div>
+                                        <div class="text-xl font-extrabold" id="ovFocusTodayMins">0m</div>
+                                        <div class="text-[11px] circadian-muted">Focused Today</div>
+                                    </div>
+                                    <span class="text-xs font-semibold circadian-accent-text" id="ovAccuracyBias">Calibrating</span>
+                                </div>
+                            </div>
+
+                            <div class="h-20">
                                 <canvas id="overviewWeeklyChart"></canvas>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Fixed Daily Checklist -->
-                    <div class="lg:col-span-5 bg-white/90 dark:bg-slate-900/90 glass-surface rounded-3xl p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-                        <div>
-                            <div class="flex items-center justify-between mb-4">
-                                <div class="flex items-center gap-2">
-                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Fixed Daily</h3>
-                                    <span id="overviewFixedProgress" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-300">0/0</span>
-                                </div>
-                                <button onclick="app.openFixedDailyManager()" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Manage →</button>
-                            </div>
-                            <div id="overviewFixedList" class="space-y-2.5"></div>
-                        </div>
-                        <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
-                            <span>Resets fresh every morning</span>
-                            <button onclick="app.navigate('insights')" class="text-indigo-500 font-semibold hover:underline">Track 7D / 30D / 1Y →</button>
-                        </div>
-                    </div>
                 </div>
             </section>
 
@@ -405,11 +519,16 @@
 
                 <!-- Fixed Daily Routines Manager -->
                 <div id="routinesManagerContainer" class="space-y-4 hidden">
-                    <form id="addRoutineForm" class="bg-white/90 dark:bg-slate-900/90 glass-surface p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row gap-3">
-                        <input id="newRoutineTitle" type="text" required placeholder="Add a fixed daily task (e.g., 30m DSA Practice, Workout, Reading)"
-                               class="flex-1 px-3.5 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none">
+                    <form id="addRoutineForm" class="circadian-card p-4 rounded-2xl flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                        <input id="newRoutineTitle" type="text" required placeholder="Add a fixed daily task (e.g., 30m DSA Practice, Running, Reading)"
+                               class="flex-1 px-3.5 py-2 rounded-xl text-xs circadian-input outline-none">
                         <input id="newRoutineMins" type="number" min="5" max="480" value="30" required title="Default minutes"
-                               class="w-28 px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none">
+                               class="w-24 px-3 py-2 rounded-xl text-xs circadian-input outline-none">
+                        <div class="flex items-center gap-1.5" title="Optional daily follow-up time (e.g. 07:00 AM)">
+                            <span class="text-[11px] circadian-muted whitespace-nowrap">Follow-up:</span>
+                            <input id="newRoutineFollowupTime" type="time"
+                                   class="px-2.5 py-2 rounded-xl text-xs circadian-input outline-none">
+                        </div>
                         <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0">
                             + Add Fixed Task
                         </button>
@@ -447,7 +566,11 @@
                             <h3 class="font-bold text-base">Suggested Daily Schedule</h3>
                             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Pins your timed tasks & fixed routines first, then slots remaining work with 15m breaks.</p>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button id="openScheduleModalBtn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                                <i data-lucide="calendar-cog" class="w-4 h-4 text-indigo-500"></i>
+                                <span>Timetable & Life Schedule</span>
+                            </button>
                             <input id="plannerDateInput" type="date" class="px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
                             <button id="generatePlanBtn" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 transition">
                                 <i data-lucide="wand-2" class="w-4 h-4"></i>
@@ -455,6 +578,8 @@
                             </button>
                         </div>
                     </div>
+
+                    <div id="plannerFreeWindowsStrip" class="hidden px-4 py-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/60 dark:border-indigo-900/50 text-xs text-indigo-700 dark:text-indigo-300 flex flex-wrap items-center gap-2"></div>
 
                     <div id="plannerTimeline" class="space-y-3"></div>
                     <div id="plannerOverflowContainer" class="hidden bg-amber-50/70 dark:bg-amber-950/30 rounded-3xl p-5 border border-amber-200/80 dark:border-amber-800/50 space-y-3"></div>
@@ -693,7 +818,7 @@
                 </div>
 
                 <!-- 3. Custom Options -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                     <div>
                         <label class="block text-xs font-semibold text-slate-500 mb-1">Priority</label>
                         <select id="modalTaskPriority" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
@@ -708,15 +833,24 @@
                             <option value="">General</option>
                         </select>
                     </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Domain</label>
+                        <select id="modalTaskDomain" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+                            <option value="">Auto-detect</option>
+                            <option value="study">📚 Study</option>
+                            <option value="personal">🏠 Personal / Life</option>
+                        </select>
+                    </div>
                     <div id="modalTaskTypeWrap">
                         <label class="block text-xs font-semibold text-slate-500 mb-1">Schedule Type</label>
                         <select id="modalTaskType" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
-                            <option value="task">One-Time Task</option>
-                            <option value="routine">Fixed Daily Repeat</option>
+                            <option value="task">One-Time</option>
+                            <option value="routine">Fixed Daily</option>
                         </select>
                     </div>
                 </div>
 
+                <div id="dateCapacityAlert" class="text-xs px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hidden"></div>
                 <div id="mlPredictionHint" class="text-xs px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hidden"></div>
 
                 <!-- 4. Below Column: Instructions / Smart Notes (Analyzed for further processing) -->
@@ -768,6 +902,171 @@
             <form id="addSubtaskForm" class="flex gap-2">
                 <input id="newSubtaskInput" type="text" required placeholder="Add a step..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none">
                 <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Add</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL: TIMETABLE & LIFE SCHEDULE ENGINE
+         ========================================================= -->
+    <div id="scheduleModal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto space-y-5">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-lg font-bold">Timetable & True Study Capacity</h3>
+                    <p class="text-xs text-slate-500">Sleep, commute buffers, and contiguous college spans are subtracted to find your true study time.</p>
+                </div>
+                <button onclick="document.getElementById('scheduleModal').classList.add('hidden')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- 1. Sleep & Commute Profile -->
+            <form id="scheduleProfileForm" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 space-y-3">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Sleep & Commute Baseline</div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Wake Up</label>
+                        <input id="profWake" type="time" value="07:00" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Sleep</label>
+                        <input id="profSleep" type="time" value="23:00" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Commute Before (m)</label>
+                        <input id="profCommBefore" type="number" min="0" max="240" value="60" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Commute After (m)</label>
+                        <input id="profCommAfter" type="number" min="0" max="240" value="60" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                    <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                        <input id="profBlockGaps" type="checkbox" checked class="rounded text-indigo-600">
+                        <span>Block gaps between campus classes as on-campus time</span>
+                    </label>
+                    <button type="submit" class="px-4 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save Baseline</button>
+                </div>
+            </form>
+
+            <!-- 2. Weekly Timetable (Upload PDF/Photo/CSV or Paste Text) -->
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 space-y-3">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Weekly Timetable (PDF / Photo / CSV / Text)</div>
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input id="timetableFileInput" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt" class="text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-600">
+                    <button type="button" id="parseTimetableFileBtn" class="px-3.5 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-semibold shrink-0">Extract from File</button>
+                </div>
+                <textarea id="timetableTextInput" rows="2" placeholder="Or paste text: e.g. Mon-Wed: 10:00-11:00 ML Lecture, 15:00-16:00 DBMS Lab"
+                          class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs outline-none"></textarea>
+                <button type="button" id="parseTimetableTextBtn" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Extract from Text</button>
+
+                <div id="timetableDraftBox" class="hidden space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700"></div>
+                <div id="savedCommitmentsList" class="space-y-1.5 max-h-40 overflow-y-auto pt-2"></div>
+            </div>
+
+            <!-- 3. Extra One-Off Events / Holiday Override -->
+            <form id="addExceptionForm" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 space-y-3">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Extra Event or Holiday Override</div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <input id="exDate" type="date" required class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                    <input id="exTitle" type="text" required placeholder="e.g. Dentist or Holiday" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                    <input id="exStart" type="time" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                    <input id="exEnd" type="time" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs">
+                </div>
+                <div class="flex items-center justify-between">
+                    <label class="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                        <input id="exDayOff" type="checkbox" class="rounded text-indigo-600">
+                        <span>No college/campus on this date (Holiday)</span>
+                    </label>
+                    <button type="submit" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">+ Add Event</button>
+                </div>
+                <div id="savedExceptionsList" class="space-y-1.5 max-h-28 overflow-y-auto pt-1"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL: TELEGRAM AGENT LINKING & NOTIFICATION SETTINGS
+         ========================================================= -->
+    <div id="telegramModal" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+        <div class="circadian-card rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-2xl bg-sky-500/20 text-sky-500 flex items-center justify-center">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-lg font-bold">Telegram Productivity Agent</h3>
+                        <p class="text-[11px] circadian-muted">Private single-chat link — strict 1-to-1 user isolation</p>
+                    </div>
+                </div>
+                <button onclick="document.getElementById('telegramModal').classList.add('hidden')" class="p-1.5 rounded-lg hover:bg-slate-500/15">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Link Status Card -->
+            <div class="p-4 rounded-2xl circadian-subcard space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-bold uppercase tracking-wider circadian-muted">Connection Status</div>
+                        <div id="tgLinkStatusText" class="text-sm font-bold mt-0.5">Checking...</div>
+                    </div>
+                    <span id="tgLinkBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-200 dark:bg-slate-700">Not Linked</span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="tgGenerateTokenBtn" class="px-4 py-2 rounded-xl circadian-accent-btn text-xs font-semibold">
+                        🔑 Generate 10-Min Link Token
+                    </button>
+                    <button type="button" id="tgUnlinkBtn" class="hidden px-3.5 py-2 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 text-xs font-semibold">
+                        Unlink Telegram
+                    </button>
+                </div>
+
+                <!-- Generated Token Box -->
+                <div id="tgTokenBox" class="hidden p-3 rounded-xl circadian-card space-y-2">
+                    <div class="text-[11px] circadian-secondary">
+                        Send this exact command in a <strong>private chat</strong> to your SmartDay bot within 10 minutes (single-use):
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <code id="tgTokenCommand" class="flex-1 px-3 py-2 rounded-lg text-xs font-mono font-bold circadian-input select-all">/link SD-...</code>
+                        <button type="button" id="tgCopyTokenBtn" class="px-3 py-2 rounded-lg circadian-cta text-xs font-semibold shrink-0">Copy</button>
+                    </div>
+                    <div id="tgTokenExpiryNote" class="text-[10px] circadian-muted"></div>
+                </div>
+            </div>
+
+            <!-- Notification & Daily Digest Preferences -->
+            <form id="notifPrefsForm" class="p-4 rounded-2xl circadian-subcard space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="text-xs font-bold uppercase tracking-wider circadian-muted">Schedule & Quiet Hours</div>
+                    <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                        <input id="notifDigestEnabled" type="checkbox" checked class="rounded text-indigo-600">
+                        <span>Daily Digest</span>
+                    </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold circadian-muted mb-1">Daily Schedule Time</label>
+                        <input id="notifDigestTime" type="time" value="07:00" class="w-full px-2.5 py-1.5 rounded-xl text-xs circadian-input">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold circadian-muted mb-1">Quiet Hours Start</label>
+                        <input id="notifQuietStart" type="time" value="23:00" class="w-full px-2.5 py-1.5 rounded-xl text-xs circadian-input">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold circadian-muted mb-1">Quiet Hours End</label>
+                        <input id="notifQuietEnd" type="time" value="06:30" class="w-full px-2.5 py-1.5 rounded-xl text-xs circadian-input">
+                    </div>
+                </div>
+                <div class="flex justify-end pt-1">
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                        Save Notification Settings
+                    </button>
+                </div>
             </form>
         </div>
     </div>

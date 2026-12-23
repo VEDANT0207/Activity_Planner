@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from models import (
     Task, Category, FocusSession, ScheduleBlock,
-    User, TaskActivityLog, DailyRoutine, RoutineLog
+    User, TaskActivityLog, DailyRoutine, RoutineLog,
+    WeeklyCommitment, DayException
 )
 
 
@@ -238,37 +239,283 @@ def get_recommended_next_task(db: Session, user_id: int) -> Optional[Dict]:
     return best_item
 
 
-def get_workload_summary(db: Session, user: User) -> Dict:
-    today = get_user_today(getattr(user, "timezone", "Asia/Kolkata"))
-    today_tasks = db.query(Task).filter(
+def detect_task_domain(title: str, category_name: Optional[str] = None) -> str:
+    """Auto-detects whether a task belongs to 'study' or 'personal' life commitments."""
+    if category_name:
+        cn = category_name.strip().lower()
+        if cn in ("personal", "health", "errands", "home", "fitness", "shopping"):
+            return "personal"
+        if cn in ("study", "academic", "work", "project", "coding", "urgent"):
+            return "study"
+
+    lower = title.lower()
+    personal_kw = (
+        "grocer", "dentist", "doctor", "call mom", "call dad", "haircut",
+        "laundry", "gym", "workout", "buy ", "bank", "rent", "medicine",
+        "dinner", "lunch", "shop", "clean room", "pay bill"
+    )
+    if any(k in lower for k in personal_kw):
+        return "personal"
+    return "study"
+
+
+def _hm_to_mins(hm: str) -> int:
+    try:
+        h, m = hm.split(":")
+        return int(h) * 60 + int(m)
+    except Exception:
+        return 0
+
+
+def _time_to_mins(t: time) -> int:
+    return t.hour * 60 + t.minute
+
+
+def _mins_to_time(m: int) -> time:
+    m = max(0, min(23 * 60 + 59, m))
+    return time(hour=m // 60, minute=m % 60)
+
+
+def _mins_to_hm(m: int) -> str:
+    m = max(0, min(23 * 60 + 59, m))
+    return f"{m // 60:02d}:{m % 60:02d}"
+
+
+def _merge_intervals(intervals: List[Tuple[int, int]]) -> List[Tuple[int, int]]:
+    if not intervals:
+        return []
+    sorted_iv = sorted(intervals, key=lambda x: x[0])
+    merged = [sorted_iv[0]]
+    for start, end in sorted_iv[1:]:
+        last_s, last_e = merged[-1]
+        if start <= last_e:
+            merged[-1] = (last_s, max(last_e, end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def calculate_day_availability(db: Session, user: User, target_date: date) -> Dict:
+    """
+    Two-Stage Study Budget Engine for any date (Today, Tomorrow, +3 days, etc.):
+      Stage 1: Waking window - (Sleep + Contiguous Campus Span + Commute Before/After + Exercise/Meals + DayExceptions + Timed Personal Tasks) = True Study Free Windows
+      Stage 2: True Study Free Time - Fixed Study Routines - Dynamic Study Tasks = Open Study Capacity
+    """
+    wake_m = _hm_to_mins(getattr(user, "sleep_end", "07:00") or "07:00")
+    sleep_m = _hm_to_mins(getattr(user, "sleep_start", "23:00") or "23:00")
+    if sleep_m <= wake_m:
+        sleep_m = 23 * 60  # Guard against midnight wrap
+
+    comm_before = int(getattr(user, "commute_before_mins", 60) or 0)
+    comm_after = int(getattr(user, "commute_after_mins", 60) or 0)
+    block_gaps = bool(getattr(user, "block_campus_gaps", True))
+
+    exceptions = db.query(DayException).filter(
+        DayException.user_id == user.id,
+        DayException.event_date == target_date
+    ).all()
+    is_day_off = any(e.is_day_off for e in exceptions)
+
+    commitments = db.query(WeeklyCommitment).filter(
+        WeeklyCommitment.user_id == user.id,
+        WeeklyCommitment.day_of_week == target_date.weekday(),
+        WeeklyCommitment.is_active == True
+    ).all()
+
+    blocked: List[Tuple[int, int]] = []
+    blocked_summary: List[Dict] = []
+
+    if not is_day_off:
+        campus_items = [c for c in commitments if c.commitment_type == "campus"]
+        if campus_items:
+            if block_gaps:
+                c_start = max(wake_m, min(_time_to_mins(c.start_time) for c in campus_items) - comm_before)
+                c_end = min(sleep_m, max(_time_to_mins(c.end_time) for c in campus_items) + comm_after)
+                blocked.append((c_start, c_end))
+                blocked_summary.append({
+                    "title": f"Campus Span + Commute ({len(campus_items)} class/es)",
+                    "start": _mins_to_hm(c_start),
+                    "end": _mins_to_hm(c_end),
+                    "type": "campus"
+                })
+            else:
+                sorted_c = sorted(campus_items, key=lambda x: _time_to_mins(x.start_time))
+                for idx, c in enumerate(sorted_c):
+                    s = _time_to_mins(c.start_time) - (comm_before if idx == 0 else 0)
+                    e = _time_to_mins(c.end_time) + (comm_after if idx == len(sorted_c) - 1 else 0)
+                    s, e = max(wake_m, s), min(sleep_m, e)
+                    blocked.append((s, e))
+                    blocked_summary.append({
+                        "title": c.title,
+                        "start": _mins_to_hm(s),
+                        "end": _mins_to_hm(e),
+                        "type": "campus"
+                    })
+
+        for c in commitments:
+            if c.commitment_type != "campus":
+                s, e = max(wake_m, _time_to_mins(c.start_time)), min(sleep_m, _time_to_mins(c.end_time))
+                if e > s:
+                    blocked.append((s, e))
+                    blocked_summary.append({
+                        "title": c.title,
+                        "start": _mins_to_hm(s),
+                        "end": _mins_to_hm(e),
+                        "type": c.commitment_type
+                    })
+
+    # Add one-off DayExceptions
+    for ex in exceptions:
+        if ex.start_time and ex.end_time:
+            s, e = max(wake_m, _time_to_mins(ex.start_time)), min(sleep_m, _time_to_mins(ex.end_time))
+            if e > s:
+                blocked.append((s, e))
+                blocked_summary.append({
+                    "title": ex.title,
+                    "start": _mins_to_hm(s),
+                    "end": _mins_to_hm(e),
+                    "type": "exception"
+                })
+
+    # Add timed Personal/Life tasks for target_date into Stage 1 blocked time
+    day_tasks = db.query(Task).filter(
         Task.user_id == user.id,
-        Task.due_date == today,
+        Task.due_date == target_date,
         Task.workflow_status.in_(["Pending", "In Progress"])
     ).all()
 
-    planned_minutes = sum(t.estimated_minutes for t in today_tasks)
-    capacity_minutes = user.daily_capacity_minutes or 480
-    pct = min(100, int(round((planned_minutes / max(1, capacity_minutes)) * 100)))
+    for t in day_tasks:
+        if t.task_domain == "personal" and t.scheduled_time:
+            s = max(wake_m, _time_to_mins(t.scheduled_time))
+            e = min(sleep_m, s + (t.estimated_minutes or 30))
+            if e > s:
+                blocked.append((s, e))
+                blocked_summary.append({
+                    "title": f"Personal: {t.title}",
+                    "start": _mins_to_hm(s),
+                    "end": _mins_to_hm(e),
+                    "type": "personal"
+                })
 
-    if planned_minutes > capacity_minutes:
+    merged_blocked = _merge_intervals(blocked)
+
+    # Compute Free Windows by subtracting merged_blocked from [wake_m, sleep_m]
+    free_windows: List[Dict] = []
+    cursor = wake_m
+    for bs, be in merged_blocked:
+        if bs > cursor:
+            free_windows.append({
+                "start_m": cursor,
+                "end_m": bs,
+                "start": _mins_to_hm(cursor),
+                "end": _mins_to_hm(bs),
+                "minutes": bs - cursor
+            })
+        cursor = max(cursor, be)
+    if cursor < sleep_m:
+        free_windows.append({
+            "start_m": cursor,
+            "end_m": sleep_m,
+            "start": _mins_to_hm(cursor),
+            "end": _mins_to_hm(sleep_m),
+            "minutes": sleep_m - cursor
+        })
+
+    # Fallback if user hasn't set up any timetable yet: cap by daily_capacity_minutes if needed?
+    # No—if no commitments exist, waking hours minus routines is naturally available, or we can respect both.
+    raw_free_minutes = sum(w["minutes"] for w in free_windows)
+
+    # Subtract untimed Personal tasks & non-study DailyRoutines from study free time
+    active_routines = db.query(DailyRoutine).filter(
+        DailyRoutine.user_id == user.id,
+        DailyRoutine.is_active == True
+    ).all()
+    non_study_routine_mins = sum(r.default_minutes for r in active_routines if not r.is_study)
+    untimed_personal_mins = sum(
+        t.estimated_minutes for t in day_tasks
+        if t.task_domain == "personal" and not t.scheduled_time
+    )
+
+    # If user has NO weekly commitments & NO exceptions at all, cap baseline study_free_minutes
+    # to user.daily_capacity_minutes so brand-new users still get a realistic 8h default until they add their timetable
+    has_schedule_data = len(commitments) > 0 or len(exceptions) > 0
+    study_free_minutes = max(0, raw_free_minutes - non_study_routine_mins - untimed_personal_mins)
+    if not has_schedule_data:
+        study_free_minutes = min(study_free_minutes, user.daily_capacity_minutes or 480)
+
+    # Stage 2: Fixed Study Tasks + Dynamic Study Tasks
+    fixed_study_minutes = sum(r.default_minutes for r in active_routines if r.is_study)
+    dynamic_study_minutes = sum(t.estimated_minutes for t in day_tasks if t.task_domain == "study")
+    total_study_planned = fixed_study_minutes + dynamic_study_minutes
+    open_study_minutes = max(0, study_free_minutes - total_study_planned)
+    is_overloaded = total_study_planned > study_free_minutes
+
+    return {
+        "date": target_date.isoformat(),
+        "is_day_off": is_day_off,
+        "has_schedule_data": has_schedule_data,
+        "study_free_minutes": study_free_minutes,
+        "study_free_hours": round(study_free_minutes / 60.0, 1),
+        "fixed_study_minutes": fixed_study_minutes,
+        "fixed_study_hours": round(fixed_study_minutes / 60.0, 1),
+        "dynamic_study_minutes": dynamic_study_minutes,
+        "dynamic_study_hours": round(dynamic_study_minutes / 60.0, 1),
+        "total_study_planned_minutes": total_study_planned,
+        "total_study_planned_hours": round(total_study_planned / 60.0, 1),
+        "open_study_minutes": open_study_minutes,
+        "open_study_hours": round(open_study_minutes / 60.0, 1),
+        "is_overloaded": is_overloaded,
+        "overload_minutes": max(0, total_study_planned - study_free_minutes),
+        "free_windows": free_windows,
+        "blocked_summary": blocked_summary,
+        "study_task_count": sum(1 for t in day_tasks if t.task_domain == "study"),
+        "personal_task_count": sum(1 for t in day_tasks if t.task_domain == "personal"),
+    }
+
+
+def get_workload_summary(db: Session, user: User) -> Dict:
+    today = get_user_today(getattr(user, "timezone", "Asia/Kolkata"))
+    tomorrow = today + timedelta(days=1)
+
+    today_av = calculate_day_availability(db, user, today)
+    tmr_av = calculate_day_availability(db, user, tomorrow)
+
+    planned_minutes = today_av["total_study_planned_minutes"]
+    capacity_minutes = max(1, today_av["study_free_minutes"]) if today_av["study_free_minutes"] > 0 else 1
+    pct = min(100, int(round((planned_minutes / capacity_minutes) * 100)))
+
+    if today_av["is_overloaded"]:
         status_level = "overload"
-        message = f"You've planned {round(planned_minutes / 60, 1)}h against a {round(capacity_minutes / 60, 1)}h capacity. Consider moving a low-priority task."
+        message = (
+            f"Overloaded by {round(today_av['overload_minutes'] / 60, 1)}h: "
+            f"{today_av['total_study_planned_hours']}h planned ({today_av['fixed_study_hours']}h fixed + {today_av['dynamic_study_hours']}h tasks) "
+            f"vs {today_av['study_free_hours']}h study time free."
+        )
     elif pct > 75:
         status_level = "heavy"
-        message = f"Full day ahead: {round(planned_minutes / 60, 1)}h / {round(capacity_minutes / 60, 1)}h planned ({len(today_tasks)} tasks)."
+        message = f"Full study day: {today_av['total_study_planned_hours']}h / {today_av['study_free_hours']}h free ({today_av['fixed_study_hours']}h fixed reserved)."
     else:
         status_level = "optimal"
-        message = f"Balanced day: {round(planned_minutes / 60, 1)}h / {round(capacity_minutes / 60, 1)}h planned ({len(today_tasks)} tasks)."
+        message = f"Balanced: {today_av['open_study_hours']}h open for new tasks ({today_av['fixed_study_hours']}h fixed reserved of {today_av['study_free_hours']}h)."
 
     return {
         "planned_minutes": planned_minutes,
-        "capacity_minutes": capacity_minutes,
-        "planned_hours": round(planned_minutes / 60, 1),
-        "capacity_hours": round(capacity_minutes / 60, 1),
+        "capacity_minutes": today_av["study_free_minutes"],
+        "planned_hours": today_av["total_study_planned_hours"],
+        "capacity_hours": today_av["study_free_hours"],
+        "fixed_hours": today_av["fixed_study_hours"],
+        "open_hours": today_av["open_study_hours"],
         "percentage": pct,
         "status_level": status_level,
-        "task_count": len(today_tasks),
-        "message": message
+        "task_count": today_av["study_task_count"],
+        "message": message,
+        "tomorrow": {
+            "date": tmr_av["date"],
+            "study_free_hours": tmr_av["study_free_hours"],
+            "planned_hours": tmr_av["total_study_planned_hours"],
+            "open_hours": tmr_av["open_study_hours"],
+            "is_overloaded": tmr_av["is_overloaded"],
+        }
     }
 
 
@@ -288,10 +535,10 @@ def update_user_streak_on_complete(db: Session, user: User):
 
 def generate_daily_plan(db: Session, user: User, plan_date: date, start_hour: int = 9) -> Dict:
     """
-    Deterministic Auto-Timeblocker:
-    1. Reserves time for active Fixed Daily Routines first.
-    2. Slots highest-scored active tasks into remaining daily capacity with 15m recharge breaks.
-    3. Returns any tasks due on/before `plan_date` that didn't fit as `overflow_tasks`.
+    Schedule-Aware Auto-Timeblocker:
+    1. Computes true `free_windows` for `plan_date` (excluding Sleep, Campus Span + Commute, Exercise, Exceptions).
+    2. Pins timed tasks (both Study & Personal) at their exact `scheduled_time`.
+    3. Slots Fixed Daily Study Routines and top-scored Study tasks strictly inside remaining `free_windows`.
     """
     db.query(ScheduleBlock).filter(
         ScheduleBlock.user_id == user.id,
@@ -300,9 +547,14 @@ def generate_daily_plan(db: Session, user: User, plan_date: date, start_hour: in
     ).delete()
     db.commit()
 
+    availability = calculate_day_availability(db, user, plan_date)
+    # Build mutable free slots [[start_m, end_m], ...]
+    free_slots: List[List[int]] = [[w["start_m"], w["end_m"]] for w in availability["free_windows"]]
+
     active_routines = db.query(DailyRoutine).filter(
         DailyRoutine.user_id == user.id,
-        DailyRoutine.is_active == True
+        DailyRoutine.is_active == True,
+        DailyRoutine.is_study == True
     ).all()
 
     candidates = db.query(Task).filter(
@@ -317,62 +569,32 @@ def generate_daily_plan(db: Session, user: User, plan_date: date, start_hour: in
         scored.append((s, t))
     scored.sort(key=lambda x: x[0], reverse=True)
 
-    current_dt = datetime.combine(plan_date, time(hour=start_hour, minute=0))
-    capacity_left = user.daily_capacity_minutes or 480
-    consecutive_focus = 0
     created_blocks = []
     scheduled_task_ids = set()
 
-    # 1. Schedule Fixed Daily Routines first
-    for r in active_routines:
-        dur = min(r.default_minutes or 30, 180)
-        if dur > capacity_left:
-            continue
-        end_dt = current_dt + timedelta(minutes=dur)
-        block = ScheduleBlock(
-            user_id=user.id,
-            routine_id=r.id,
-            block_date=plan_date,
-            start_time=current_dt.time(),
-            end_time=end_dt.time(),
-            title=f"Fixed: {r.title}",
-            block_type="routine",
-            is_completed=False
-        )
-        db.add(block)
-        created_blocks.append(block)
-        current_dt = end_dt
-        capacity_left -= dur
-        consecutive_focus += dur
+    # Add blocked life commitments as visual reference blocks? Keep timeline focused on study/pinned + breaks,
+    # while respecting free_slots so we never double-book over college/commute/sleep!
+    def _allocate_in_free_slots(dur: int) -> Optional[Tuple[int, int]]:
+        for idx, slot in enumerate(free_slots):
+            if slot[1] - slot[0] >= dur:
+                s_m = slot[0]
+                e_m = s_m + dur
+                slot[0] = e_m
+                return s_m, e_m
+        return None
 
-        if consecutive_focus >= 60 and capacity_left >= 15:
-            b_end_dt = current_dt + timedelta(minutes=15)
-            brk = ScheduleBlock(
-                user_id=user.id,
-                block_date=plan_date,
-                start_time=current_dt.time(),
-                end_time=b_end_dt.time(),
-                title="Recharge Break",
-                block_type="break",
-                is_completed=False
-            )
-            db.add(brk)
-            created_blocks.append(brk)
-            current_dt = b_end_dt
-            consecutive_focus = 0
-
-    # 1.5 Pin tasks that have an explicit scheduled_time on plan_date
+    # 1. Pin tasks that have an explicit scheduled_time on plan_date
     pinned_tasks = [t for _, t in scored if t.due_date == plan_date and t.scheduled_time is not None]
     for task in pinned_tasks:
         dur = min(task.estimated_minutes or 60, 180)
-        start_dt = datetime.combine(plan_date, task.scheduled_time)
-        end_dt = start_dt + timedelta(minutes=dur)
+        s_m = _time_to_mins(task.scheduled_time)
+        e_m = s_m + dur
         block = ScheduleBlock(
             user_id=user.id,
             task_id=task.id,
             block_date=plan_date,
-            start_time=start_dt.time(),
-            end_time=end_dt.time(),
+            start_time=_mins_to_time(s_m),
+            end_time=_mins_to_time(e_m),
             title=f"📌 {task.title}",
             block_type="task",
             is_completed=False
@@ -380,23 +602,72 @@ def generate_daily_plan(db: Session, user: User, plan_date: date, start_hour: in
         db.add(block)
         created_blocks.append(block)
         scheduled_task_ids.add(task.id)
-        capacity_left = max(0, capacity_left - dur)
+        # Carve out pinned study task from free_slots
+        updated_slots = []
+        for fs, fe in free_slots:
+            if e_m <= fs or s_m >= fe:
+                updated_slots.append([fs, fe])
+            else:
+                if fs < s_m:
+                    updated_slots.append([fs, s_m])
+                if e_m < fe:
+                    updated_slots.append([e_m, fe])
+        free_slots = updated_slots
 
-    # 2. Schedule top-scored unpinned tasks
+    # 2. Schedule Fixed Daily Study Routines inside free_slots
+    consecutive_focus = 0
+    for r in active_routines:
+        dur = min(r.default_minutes or 30, 180)
+        alloc = _allocate_in_free_slots(dur)
+        if not alloc:
+            continue
+        s_m, e_m = alloc
+        block = ScheduleBlock(
+            user_id=user.id,
+            routine_id=r.id,
+            block_date=plan_date,
+            start_time=_mins_to_time(s_m),
+            end_time=_mins_to_time(e_m),
+            title=f"Fixed: {r.title}",
+            block_type="routine",
+            is_completed=False
+        )
+        db.add(block)
+        created_blocks.append(block)
+        consecutive_focus += dur
+
+        if consecutive_focus >= 60:
+            brk_alloc = _allocate_in_free_slots(15)
+            if brk_alloc:
+                bs, be = brk_alloc
+                brk = ScheduleBlock(
+                    user_id=user.id,
+                    block_date=plan_date,
+                    start_time=_mins_to_time(bs),
+                    end_time=_mins_to_time(be),
+                    title="Recharge Break",
+                    block_type="break",
+                    is_completed=False
+                )
+                db.add(brk)
+                created_blocks.append(brk)
+                consecutive_focus = 0
+
+    # 3. Schedule top-scored unpinned Study tasks inside remaining free_slots
     for _, task in scored:
-        if task.id in scheduled_task_ids:
+        if task.id in scheduled_task_ids or task.task_domain != "study":
             continue
         dur = min(task.estimated_minutes or 60, 180)
-        if dur > capacity_left:
+        alloc = _allocate_in_free_slots(dur)
+        if not alloc:
             continue
-
-        end_dt = current_dt + timedelta(minutes=dur)
+        s_m, e_m = alloc
         block = ScheduleBlock(
             user_id=user.id,
             task_id=task.id,
             block_date=plan_date,
-            start_time=current_dt.time(),
-            end_time=end_dt.time(),
+            start_time=_mins_to_time(s_m),
+            end_time=_mins_to_time(e_m),
             title=task.title,
             block_type="task",
             is_completed=False
@@ -404,33 +675,28 @@ def generate_daily_plan(db: Session, user: User, plan_date: date, start_hour: in
         db.add(block)
         created_blocks.append(block)
         scheduled_task_ids.add(task.id)
-
-        current_dt = end_dt
-        capacity_left -= dur
         consecutive_focus += dur
 
-        if consecutive_focus >= 60 and capacity_left >= 15:
-            b_end_dt = current_dt + timedelta(minutes=15)
-            brk = ScheduleBlock(
-                user_id=user.id,
-                block_date=plan_date,
-                start_time=current_dt.time(),
-                end_time=b_end_dt.time(),
-                title="Recharge Break",
-                block_type="break",
-                is_completed=False
-            )
-            db.add(brk)
-            created_blocks.append(brk)
-            current_dt = b_end_dt
-            consecutive_focus = 0
-
-        if capacity_left < 15:
-            break
+        if consecutive_focus >= 60:
+            brk_alloc = _allocate_in_free_slots(15)
+            if brk_alloc:
+                bs, be = brk_alloc
+                brk = ScheduleBlock(
+                    user_id=user.id,
+                    block_date=plan_date,
+                    start_time=_mins_to_time(bs),
+                    end_time=_mins_to_time(be),
+                    title="Recharge Break",
+                    block_type="break",
+                    is_completed=False
+                )
+                db.add(brk)
+                created_blocks.append(brk)
+                consecutive_focus = 0
 
     db.commit()
 
-    # 3. Overflow tasks due today/overdue that didn't fit
+    # 4. Overflow tasks due on/before plan_date that didn't fit
     overflow = [
         {
             "id": t.id,
@@ -440,7 +706,7 @@ def generate_daily_plan(db: Session, user: User, plan_date: date, start_hour: in
             "estimated_minutes": t.estimated_minutes
         }
         for _, t in scored
-        if t.id not in scheduled_task_ids and t.due_date <= plan_date
+        if t.id not in scheduled_task_ids and t.due_date <= plan_date and t.task_domain == "study"
     ]
 
     blocks_out = sorted([
@@ -457,7 +723,7 @@ def generate_daily_plan(db: Session, user: User, plan_date: date, start_hour: in
         }
         for b in created_blocks
     ], key=lambda x: x["start_time"])
-    return {"blocks": blocks_out, "overflow_tasks": overflow}
+    return {"blocks": blocks_out, "overflow_tasks": overflow, "availability": availability}
 
 
 def get_analytics_summary(db: Session, user_id: int) -> Dict:

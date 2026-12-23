@@ -61,6 +61,26 @@ def _migrate_v1_columns():
                 conn.execute(text("ALTER TABLE users ADD COLUMN theme_preference VARCHAR(10) NOT NULL DEFAULT 'light'"))
             if 'timezone' not in user_cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN timezone VARCHAR(64) NOT NULL DEFAULT 'Asia/Kolkata'"))
+            if 'sleep_start' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN sleep_start VARCHAR(5) NOT NULL DEFAULT '23:00'"))
+            if 'sleep_end' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN sleep_end VARCHAR(5) NOT NULL DEFAULT '07:00'"))
+            if 'commute_before_mins' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN commute_before_mins INT NOT NULL DEFAULT 60"))
+            if 'commute_after_mins' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN commute_after_mins INT NOT NULL DEFAULT 60"))
+            if 'block_campus_gaps' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN block_campus_gaps BOOLEAN NOT NULL DEFAULT TRUE"))
+            if 'daily_digest_enabled' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN daily_digest_enabled BOOLEAN NOT NULL DEFAULT TRUE"))
+            if 'daily_digest_time' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN daily_digest_time VARCHAR(5) NOT NULL DEFAULT '07:00'"))
+            if 'quiet_hours_start' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN quiet_hours_start VARCHAR(5) NULL DEFAULT '23:00'"))
+            if 'quiet_hours_end' not in user_cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN quiet_hours_end VARCHAR(5) NULL DEFAULT '06:30'"))
+
+        is_mysql = DATABASE_URL.startswith("mysql+pymysql://")
 
         if 'tasks' in tables:
             task_cols = {c['name'] for c in inspector.get_columns('tasks')}
@@ -77,7 +97,14 @@ def _migrate_v1_columns():
 
             if 'scheduled_time' not in task_cols:
                 conn.execute(text("ALTER TABLE tasks ADD COLUMN scheduled_time TIME NULL"))
-
+            if 'task_domain' not in task_cols:
+                col_def = "ENUM('study', 'personal') NOT NULL DEFAULT 'study'" if is_mysql else "VARCHAR(16) NOT NULL DEFAULT 'study'"
+                conn.execute(text(f"ALTER TABLE tasks ADD COLUMN task_domain {col_def}"))
+            if 'remarks' not in task_cols:
+                conn.execute(text("ALTER TABLE tasks ADD COLUMN remarks TEXT NULL"))
+            if 'reported_via' not in task_cols:
+                col_def = "ENUM('web', 'telegram') NOT NULL DEFAULT 'web'" if is_mysql else "VARCHAR(16) NOT NULL DEFAULT 'web'"
+                conn.execute(text(f"ALTER TABLE tasks ADD COLUMN reported_via {col_def}"))
             if 'workflow_status' not in task_cols:
                 conn.execute(text(
                     "ALTER TABLE tasks ADD COLUMN workflow_status "
@@ -91,6 +118,34 @@ def _migrate_v1_columns():
                             ELSE 'Pending'
                         END
                     """))
+
+        if 'daily_routines' in tables:
+            dr_cols = {c['name'] for c in inspector.get_columns('daily_routines')}
+            if 'is_study' not in dr_cols:
+                conn.execute(text("ALTER TABLE daily_routines ADD COLUMN is_study BOOLEAN NOT NULL DEFAULT TRUE"))
+            if 'scheduled_time' not in dr_cols:
+                conn.execute(text("ALTER TABLE daily_routines ADD COLUMN scheduled_time TIME NULL"))
+            if 'followup_time' not in dr_cols:
+                conn.execute(text("ALTER TABLE daily_routines ADD COLUMN followup_time TIME NULL"))
+            if 'followup_enabled' not in dr_cols:
+                conn.execute(text("ALTER TABLE daily_routines ADD COLUMN followup_enabled BOOLEAN NOT NULL DEFAULT TRUE"))
+            if 'followup_policy' not in dr_cols:
+                col_def = "ENUM('none', 'once', 'gentle_twice') NOT NULL DEFAULT 'gentle_twice'" if is_mysql else "VARCHAR(16) NOT NULL DEFAULT 'gentle_twice'"
+                conn.execute(text(f"ALTER TABLE daily_routines ADD COLUMN followup_policy {col_def}"))
+
+        if 'routine_logs' in tables:
+            rl_cols = {c['name'] for c in inspector.get_columns('routine_logs')}
+            if 'status' not in rl_cols:
+                col_def = "ENUM('pending', 'completed', 'partial', 'skipped', 'missed') NOT NULL DEFAULT 'completed'" if is_mysql else "VARCHAR(16) NOT NULL DEFAULT 'completed'"
+                conn.execute(text(f"ALTER TABLE routine_logs ADD COLUMN status {col_def}"))
+                conn.execute(text("UPDATE routine_logs SET status = CASE WHEN is_completed THEN 'completed' ELSE 'pending' END"))
+            if 'remarks' not in rl_cols:
+                conn.execute(text("ALTER TABLE routine_logs ADD COLUMN remarks TEXT NULL"))
+            if 'completed_at' not in rl_cols:
+                conn.execute(text("ALTER TABLE routine_logs ADD COLUMN completed_at DATETIME NULL"))
+            if 'reported_via' not in rl_cols:
+                col_def = "ENUM('web', 'telegram') NOT NULL DEFAULT 'web'" if is_mysql else "VARCHAR(16) NOT NULL DEFAULT 'web'"
+                conn.execute(text(f"ALTER TABLE routine_logs ADD COLUMN reported_via {col_def}"))
 
         if 'focus_sessions' in tables:
             fs_cols = {c['name'] for c in inspector.get_columns('focus_sessions')}

@@ -1,7 +1,8 @@
+import base64
 import json
 import re
 from datetime import date, timedelta
-from typing import Dict, List
+from typing import Dict, List, Optional
 import httpx
 from config import Config
 
@@ -263,3 +264,162 @@ def analyze_task_instructions(title: str, instructions: str) -> Dict:
         "action_steps": steps,
         "source": "smart_heuristic"
     }
+
+
+def _call_gemini_multimodal_json(prompt: str, b64_data: str, mime_type: str) -> Optional[str]:
+    if not Config.GEMINI_API_KEY:
+        return None
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={Config.GEMINI_API_KEY}"
+        payload = {
+            "contents": [{
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": mime_type, "data": b64_data}}
+                ]
+            }],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2}
+        }
+        with httpx.Client(timeout=30.0) as client:
+            res = client.post(url, json=payload)
+            if res.status_code == 200:
+                return res.json()["candidates"][0]["content"]["parts"][0]["text"]
+    except Exception as e:
+        print(f"[AI] Multimodal Gemini error: {e}")
+    return None
+
+
+def _normalize_timetable_items(items: List[Dict]) -> List[Dict]:
+    valid = []
+    for item in items:
+        try:
+            dow = int(item.get("day_of_week", 0))
+            if not (0 <= dow <= 6):
+                continue
+            st = str(item.get("start_time", "09:00")).strip()[:5]
+            et = str(item.get("end_time", "10:00")).strip()[:5]
+            if not re.match(r"^\d{2}:\d{2}$", st) or not re.match(r"^\d{2}:\d{2}$", et):
+                continue
+            ctype = str(item.get("commitment_type", "campus")).lower()
+            if ctype not in ("campus", "exercise", "meal", "other"):
+                ctype = "campus"
+            valid.append({
+                "day_of_week": dow,
+                "title": str(item.get("title", "Class")).strip()[:140],
+                "start_time": st,
+                "end_time": et,
+                "commitment_type": ctype
+            })
+        except Exception:
+            continue
+    return valid
+
+
+def parse_timetable_input(
+    raw_text: Optional[str] = None,
+    b64_data: Optional[str] = None,
+    mime_type: Optional[str] = None
+) -> Dict:
+    """
+    Extracts weekly commitments from:
+      - PDF / Photo (via Gemini 2.0 Flash Multimodal)
+      - Plain text / CSV (via LLM or deterministic parser)
+    """
+    prompt = (
+        "Extract the weekly schedule/timetable into strict JSON.\n"
+        "day_of_week: 0=Monday, 1=Tuesday, 2=Wednesday, 3=Thursday, 4=Friday, 5=Saturday, 6=Sunday.\n"
+        "commitment_type: 'campus' for classes/college/labs/office, 'exercise' for gym/sports, 'meal' for meals, 'other' otherwise.\n"
+        "Times must be 24-hour HH:MM.\n"
+        "Return strict JSON: {\"commitments\": [{\"day_of_week\": 0, \"title\": \"...\", \"start_time\": \"10:00\", \"end_time\": \"11:00\", \"commitment_type\": \"campus\"}]}"
+    )
+
+    if b64_data and mime_type:
+        # Strip data URL prefix if present
+        if "," in b64_data:
+            b64_data = b64_data.split(",", 1)[1]
+
+        # If it's a text/csv file uploaded as base64, decode and parse as text
+        if mime_type.startswith("text/") or mime_type in ("application/csv", "application/vnd.ms-excel"):
+            try:
+                raw_text = base64.b64decode(b64_data).decode("utf-8", errors="ignore")
+            except Exception:
+                pass
+        else:
+            raw_json = _call_gemini_multimodal_json(prompt, b64_data, mime_type)
+            if raw_json:
+                try:
+                    parsed = json.loads(raw_json)
+                    items = _normalize_timetable_items(parsed.get("commitments", []))
+                    return {"commitments": items, "source": "gemini_multimodal"}
+                except Exception:
+                    pass
+            return {
+                "commitments": [],
+                "source": "needs_api_key",
+                "message": "To extract timetables directly from PDF or Photo images, add GEMINI_API_KEY to backend/.env (or paste/upload CSV/text instead)."
+            }
+
+    if raw_text:
+        llm_res = _call_llm_json(f"{prompt}\n\nSchedule Text:\n{raw_text}")
+        if llm_res:
+            try:
+                parsed = json.loads(llm_res)
+                items = _normalize_timetable_items(parsed.get("commitments", []))
+                if items:
+                    return {"commitments": items, "source": "llm"}
+            except Exception:
+                pass
+
+        # Deterministic text/CSV timetable parser fallback
+        day_map = {
+            "mon": 0, "monday": 0, "tue": 1, "tues": 1, "tuesday": 1,
+            "wed": 2, "wednesday": 2, "thu": 3, "thur": 3, "thursday": 3,
+            "fri": 4, "friday": 4, "sat": 5, "saturday": 5, "sun": 6, "sunday": 6
+        }
+        extracted = []
+        current_days = [0]
+        for line in raw_text.splitlines():
+            ln = line.strip()
+            if not ln:
+                continue
+            lower = ln.lower()
+
+            # Check for day range like Mon-Fri or single day
+            if "mon-fri" in lower or "weekdays" in lower:
+                current_days = [0, 1, 2, 3, 4]
+            elif "daily" in lower or "everyday" in lower:
+                current_days = [0, 1, 2, 3, 4, 5, 6]
+            else:
+                found_days = [idx for k, idx in day_map.items() if re.search(rf'\b{k}\b', lower)]
+                if found_days:
+                    current_days = list(dict.fromkeys(found_days))
+
+            # Find time ranges like 10:00-11:00 or 10:00 to 16:00 or 10-11
+            for m in re.finditer(r'(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|to|–)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?', lower):
+                sh, sm, sap = int(m.group(1)), int(m.group(2) or 0), m.group(3)
+                eh, em, eap = int(m.group(4)), int(m.group(5) or 0), m.group(6)
+                if sap == "pm" and sh < 12:
+                    sh += 12
+                if eap == "pm" and eh < 12:
+                    eh += 12
+                st = f"{sh:02d}:{sm:02d}"
+                et = f"{eh:02d}:{em:02d}"
+                # Title from surrounding text
+                title_part = re.sub(r'\b(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thursday|fri|friday|sat|saturday|sun|sunday|mon-fri|weekdays|daily)\b', '', ln, flags=re.IGNORECASE)
+                title_part = re.sub(r'\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:-|to|–)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?', '', title_part, flags=re.IGNORECASE)
+                title = re.sub(r'[:,\-\|]+', ' ', title_part).strip() or "Scheduled Class"
+                ctype = "exercise" if any(w in lower for w in ("gym", "exercise", "workout", "run")) else (
+                    "meal" if any(w in lower for w in ("lunch", "dinner", "breakfast")) else "campus"
+                )
+                for d_idx in current_days:
+                    extracted.append({
+                        "day_of_week": d_idx,
+                        "title": title[:140],
+                        "start_time": st,
+                        "end_time": et,
+                        "commitment_type": ctype
+                    })
+
+        return {"commitments": _normalize_timetable_items(extracted), "source": "smart_heuristic"}
+
+    return {"commitments": [], "source": "empty"}

@@ -31,15 +31,26 @@ const app = {
     // INIT & THEME
     // ---------------------------------------------------------
     async init() {
-        this.applyTheme(localStorage.getItem('smartday_theme') || 'light');
+        const savedMood = localStorage.getItem('smartday_mood') || 'auto';
+        const moodSel = document.getElementById('circadianMoodSelect');
+        if (moodSel) moodSel.value = savedMood;
+        this.applyCircadianTheme(savedMood);
+        if (!this._circadianTimer) {
+            this._circadianTimer = setInterval(() => {
+                if ((localStorage.getItem('smartday_mood') || 'auto') === 'auto') {
+                    this.applyCircadianTheme('auto');
+                    if (this.user) this.updateGreetingText();
+                }
+            }, 60000);
+        }
         this.bindGlobalEvents();
         lucide.createIcons();
 
         try {
             const res = await this.api('/api/v1/auth/me');
             this.user = res.user;
-            if (this.user.theme_preference) {
-                this.applyTheme(this.user.theme_preference);
+            if (savedMood !== 'auto') {
+                this.applyCircadianTheme(savedMood);
             }
             const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
             if (browserTz && browserTz !== this.user.timezone) {
@@ -84,6 +95,93 @@ const app = {
         setTimeout(() => el.remove(), 3800);
     },
 
+    applyCircadianTheme(mode = 'auto') {
+        localStorage.setItem('smartday_mood', mode);
+        let phase = mode;
+        if (mode === 'auto') {
+            const hr = new Date().getHours();
+            const min = new Date().getMinutes();
+            const hm = hr * 60 + min;
+            if (hm >= 300 && hm < 720) phase = 'morning';        // 05:00 - 11:59
+            else if (hm >= 720 && hm < 1020) phase = 'afternoon'; // 12:00 - 16:59
+            else if (hm >= 1020 && hm < 1230) phase = 'evening';  // 17:00 - 20:29
+            else phase = 'night';                                 // 20:30 - 04:59
+        }
+
+        const palettes = {
+            morning: {
+                dark: false,
+                skyTop: '#bae6fd', skyMid: '#e0f2fe', skyBot: '#f0fdf4',
+                sidebar: '#132a2e',
+                sun: '#fde047', glow: '#fef08a', sunY: '185', stars: '0',
+                hillB: '#6ee7b7', hillM: '#34d399', hillF: '#10b981', leaf: '#059669'
+            },
+            afternoon: {
+                dark: false,
+                skyTop: '#dbeafe', skyMid: '#eff6ff', skyBot: '#f8fafc',
+                sidebar: '#1e293b',
+                sun: '#fcd34d', glow: '#fde68a', sunY: '130', stars: '0',
+                hillB: '#93c5fd', hillM: '#6ee7b7', hillF: '#0d9488', leaf: '#0f766e'
+            },
+            evening: {
+                dark: false,
+                skyTop: '#fda4af', skyMid: '#fed7aa', skyBot: '#fff1f2',
+                sidebar: '#2e1627',
+                sun: '#fef08a', glow: '#fdba74', sunY: '255', stars: '0.15',
+                hillB: '#fb7185', hillM: '#c084fc', hillF: '#7c2d12', leaf: '#9f1239'
+            },
+            night: {
+                dark: true,
+                skyTop: '#090d16', skyMid: '#131b2e', skyBot: '#1e1b4b',
+                sidebar: '#0b101d',
+                sun: '#e2e8f0', glow: '#818cf8', sunY: '165', stars: '0.85',
+                hillB: '#312e81', hillM: '#1e293b', hillF: '#0f172a', leaf: '#334155'
+            }
+        };
+
+        const p = palettes[phase] || palettes.morning;
+        document.documentElement.setAttribute('data-circadian', phase);
+        const root = document.documentElement.style;
+        root.setProperty('--sky-top', p.skyTop);
+        root.setProperty('--sky-mid', p.skyMid);
+        root.setProperty('--sky-bot', p.skyBot);
+        root.setProperty('--sidebar-bg', p.sidebar);
+
+        const setAttr = (id, attr, val) => {
+            const el = document.getElementById(id);
+            if (el) el.setAttribute(attr, val);
+        };
+        setAttr('horizonStars', 'opacity', p.stars);
+        setAttr('horizonCelestial', 'fill', p.sun);
+        setAttr('horizonCelestial', 'cy', p.sunY);
+        setAttr('horizonCelestialGlow', 'fill', p.glow);
+        setAttr('horizonCelestialGlow', 'cy', p.sunY);
+        setAttr('hillBack', 'fill', p.hillB);
+        setAttr('hillMid', 'fill', p.hillM);
+        setAttr('hillFront', 'fill', p.hillF);
+        setAttr('leafAccent', 'fill', p.leaf);
+
+        this.applyTheme(p.dark ? 'dark' : 'light');
+        if (this.user) this.updateGreetingText(phase);
+    },
+
+    updateGreetingText(phaseOverride = null) {
+        if (!this.user) return;
+        const mood = localStorage.getItem('smartday_mood') || 'auto';
+        let greet = 'Good evening';
+        if (mood !== 'auto' && phaseOverride) {
+            greet = phaseOverride === 'morning' ? 'Good morning'
+                : phaseOverride === 'afternoon' ? 'Good afternoon'
+                : phaseOverride === 'evening' ? 'Good evening'
+                : 'Good night';
+        } else {
+            const hr = new Date().getHours();
+            greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+        }
+        const el = document.getElementById('pageGreeting');
+        if (el) el.textContent = `${greet}, ${this.user.username}`;
+    },
+
     applyTheme(theme) {
         const root = document.documentElement;
         if (theme === 'dark') {
@@ -122,9 +220,9 @@ const app = {
     showAppShell() {
         document.getElementById('authView').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
-        const hr = new Date().getHours();
-        const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-        document.getElementById('pageGreeting').textContent = `${greet}, ${this.user.username}`;
+        const phase = document.documentElement.getAttribute('data-circadian');
+        this.updateGreetingText(phase);
+        this.refreshTelegramSidebarStatus();
     },
 
     // ---------------------------------------------------------
@@ -136,12 +234,12 @@ const app = {
         const target = document.getElementById(`view-${route}`);
         if (target) target.classList.remove('hidden');
 
-        // Active sidebar styling
+        // Active sidebar styling (rich dark surface)
         document.querySelectorAll('#sidebarNav .nav-item').forEach(btn => {
             const active = btn.getAttribute('data-route') === route;
             btn.className = active
-                ? 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 transition'
-                : 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition';
+                ? 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-white/15 text-white shadow-sm transition'
+                : 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white transition';
         });
 
         const mobileSel = document.getElementById('mobileNavSelect');
@@ -234,11 +332,15 @@ const app = {
             this.showAuthView();
         });
 
-        // Theme buttons
+        // Theme & Circadian Mood buttons
         ['themeToggleBtn', 'authThemeBtn', 'mobileThemeBtn'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.addEventListener('click', () => this.toggleTheme());
         });
+        const moodSel = document.getElementById('circadianMoodSelect');
+        if (moodSel) {
+            moodSel.addEventListener('change', (e) => this.applyCircadianTheme(e.target.value));
+        }
 
         // Sidebar nav
         document.querySelectorAll('#sidebarNav .nav-item').forEach(btn => {
@@ -297,9 +399,25 @@ const app = {
         document.getElementById('btnViewBoard').addEventListener('click', () => this.setTaskViewMode('board'));
         document.getElementById('btnViewPlan').addEventListener('click', () => this.setTaskViewMode('plan'));
 
-        // Modal Instruction Analyzer
+        // Modal Instruction Analyzer & Future-Date Capacity Check
         document.getElementById('analyzeInstructionsBtn').addEventListener('click', () => this.analyzeModalInstructions());
         document.getElementById('applyAnalysisBtn').addEventListener('click', () => this.applyModalAnalysis());
+        ['modalTaskDue', 'modalTaskMins', 'modalTaskDomain'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('change', () => this.updateDateCapacityAlert());
+        });
+
+        // Timetable & Life Schedule Modal Events
+        const openSchedBtn = document.getElementById('openScheduleModalBtn');
+        if (openSchedBtn) openSchedBtn.addEventListener('click', () => this.openScheduleModal());
+        const profForm = document.getElementById('scheduleProfileForm');
+        if (profForm) profForm.addEventListener('submit', (e) => this.saveScheduleProfile(e));
+        const parseFileBtn = document.getElementById('parseTimetableFileBtn');
+        if (parseFileBtn) parseFileBtn.addEventListener('click', () => this.parseTimetableFile());
+        const parseTextBtn = document.getElementById('parseTimetableTextBtn');
+        if (parseTextBtn) parseTextBtn.addEventListener('click', () => this.parseTimetableText());
+        const addExForm = document.getElementById('addExceptionForm');
+        if (addExForm) addExForm.addEventListener('submit', (e) => this.saveDayException(e));
 
         // Subtasks add
         document.getElementById('addSubtaskForm').addEventListener('submit', async (e) => {
@@ -324,6 +442,7 @@ const app = {
                     method: 'POST',
                     body: JSON.stringify({ plan_date: pDate.value, start_hour: 9 })
                 });
+                if (res.availability) this.renderFreeWindowsStrip(res.availability);
                 this.renderPlannerTimeline(res.blocks, res.overflow_tasks || []);
                 this.toast('Daily schedule generated!', 'success');
             } catch (err) {
@@ -338,16 +457,38 @@ const app = {
                 e.preventDefault();
                 const title = document.getElementById('newRoutineTitle').value.trim();
                 const mins = parseInt(document.getElementById('newRoutineMins').value, 10) || 30;
+                const folTimeEl = document.getElementById('newRoutineFollowupTime');
+                const folTime = folTimeEl ? folTimeEl.value : '';
                 if (!title) return;
                 await this.api('/api/v1/routines', {
                     method: 'POST',
-                    body: JSON.stringify({ title, default_minutes: mins })
+                    body: JSON.stringify({
+                        title,
+                        default_minutes: mins,
+                        followup_time: folTime || null
+                    })
                 });
                 document.getElementById('newRoutineTitle').value = '';
+                if (folTimeEl) folTimeEl.value = '';
                 this.toast('Fixed daily task added!', 'success');
                 this.loadTasks();
             });
         }
+
+        // Telegram Linking & Notification Preferences Events (Phase 1)
+        const tgBtn = document.getElementById('openTelegramModalBtn');
+        if (tgBtn) tgBtn.addEventListener('click', () => this.openTelegramModal());
+        const tgGen = document.getElementById('tgGenerateTokenBtn');
+        if (tgGen) tgGen.addEventListener('click', () => this.generateTelegramToken());
+        const tgUnlink = document.getElementById('tgUnlinkBtn');
+        if (tgUnlink) tgUnlink.addEventListener('click', () => this.unlinkTelegram());
+        const tgCopy = document.getElementById('tgCopyTokenBtn');
+        if (tgCopy) tgCopy.addEventListener('click', () => {
+            const txt = document.getElementById('tgTokenCommand').textContent;
+            navigator.clipboard?.writeText(txt).then(() => this.toast('Link command copied!', 'success'));
+        });
+        const notifForm = document.getElementById('notifPrefsForm');
+        if (notifForm) notifForm.addEventListener('submit', (e) => this.saveNotifPreferences(e));
 
         // Insights Activity Explorer (7D / 30D / 1Y + Searchable Dropdown)
         document.querySelectorAll('#periodSwitcher .period-btn').forEach(btn => {
@@ -411,101 +552,122 @@ const app = {
     // OVERVIEW
     // ---------------------------------------------------------
     async loadOverview() {
-        const data = await this.api('/api/v1/overview');
+        const [data, planRes, analytics] = await Promise.all([
+            this.api('/api/v1/overview'),
+            this.api('/api/v1/planner/day'),
+            this.api('/api/v1/analytics/overview')
+        ]);
+        this.overviewRecommendedId = data.recommended_task ? data.recommended_task.id : null;
+
         document.getElementById('kpiActive').textContent = data.kpis.active_tasks;
         document.getElementById('kpiDueToday').textContent = data.kpis.due_today;
         document.getElementById('kpiOverdue').textContent = data.kpis.overdue;
-        document.getElementById('kpiStreak').textContent = `${data.kpis.streak_count} days`;
+        document.getElementById('kpiStreak').textContent = data.kpis.streak_count;
 
-        // Sidebar capacity & Daily Pulse Radial Arc
+        // Sidebar & Column 2 Capacity
         const wl = data.workload;
         document.getElementById('sidebarCapacityText').textContent = `${wl.planned_hours} / ${wl.capacity_hours} hrs`;
         const bar = document.getElementById('sidebarCapacityBar');
         bar.style.width = `${wl.percentage}%`;
         bar.className = `h-full rounded-full transition-all duration-500 ${
-            wl.status_level === 'overload' ? 'bg-rose-500' : wl.status_level === 'heavy' ? 'bg-amber-500' : 'bg-indigo-500'
+            wl.status_level === 'overload' ? 'bg-rose-400' : wl.status_level === 'heavy' ? 'bg-amber-400' : 'bg-emerald-400'
         }`;
 
-        const focusPill = document.getElementById('overviewFocusTodayPill');
-        if (focusPill) focusPill.textContent = `${data.kpis.today_focus_minutes || 0}m focused today`;
-
-        const arc = document.getElementById('capacityArcCircle');
-        if (arc) {
-            const circ = 351.86;
-            arc.style.strokeDashoffset = circ * (1 - (wl.percentage / 100));
-            arc.setAttribute('stroke', wl.status_level === 'overload' ? '#f43f5e' : wl.status_level === 'heavy' ? '#f59e0b' : '#6366f1');
+        const ovBar = document.getElementById('overviewCapBar');
+        if (ovBar) {
+            ovBar.style.width = `${wl.percentage}%`;
+            ovBar.className = `h-full rounded-full transition-all duration-500 ${
+                wl.status_level === 'overload' ? 'bg-rose-500' : wl.status_level === 'heavy' ? 'bg-amber-500' : 'bg-emerald-500'
+            }`;
         }
+        const ovPct = document.getElementById('overviewCapPct');
+        if (ovPct) ovPct.textContent = `${wl.percentage}%`;
+
         const pHours = document.getElementById('pulseHoursText');
         if (pHours) pHours.textContent = `${wl.planned_hours}h`;
         const pSub = document.getElementById('pulseCapSub');
         if (pSub) pSub.textContent = `of ${wl.capacity_hours}h`;
         const pMsg = document.getElementById('pulseMessage');
         if (pMsg) pMsg.textContent = wl.message;
+        const tmrEl = document.getElementById('tomorrowPreviewPill');
+        if (tmrEl && wl.tomorrow) {
+            const tmr = wl.tomorrow;
+            tmrEl.textContent = tmr.is_overloaded
+                ? `⚠ Tomorrow: ${tmr.planned_hours}h planned vs ${tmr.study_free_hours}h study free`
+                : `Tomorrow: ${tmr.open_hours}h open (${tmr.study_free_hours}h study free)`;
+            tmrEl.className = tmr.is_overloaded
+                ? 'mt-2 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300'
+                : 'mt-2 text-[11px] font-medium opacity-75';
+        }
         const pBadge = document.getElementById('pulseStatusBadge');
         if (pBadge) {
             pBadge.textContent = wl.status_level === 'overload' ? 'Overloaded' : wl.status_level === 'heavy' ? 'Full Day' : 'Balanced';
-            pBadge.className = `text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+            pBadge.className = `text-[10px] font-bold px-2 py-0.5 rounded-full ${
                 wl.status_level === 'overload'
-                    ? 'bg-rose-50 dark:bg-rose-950 text-rose-600'
+                    ? 'bg-rose-100 dark:bg-rose-950 text-rose-600'
                     : wl.status_level === 'heavy'
-                        ? 'bg-amber-50 dark:bg-amber-950 text-amber-600'
-                        : 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600'
+                        ? 'bg-amber-100 dark:bg-amber-950 text-amber-600'
+                        : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700'
             }`;
         }
 
-        // North Star Focus Studio Hero Card
+        // Column 1: Top Pick Card
         const rec = data.recommended_task;
         const recEl = document.getElementById('recommendedCard');
+        const miniLabel = document.getElementById('miniFocusTaskLabel');
         if (rec) {
+            if (miniLabel) miniLabel.textContent = rec.title;
             const riskBadge = rec.risk_level === 'High'
-                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-300">ML Slip Risk: ${rec.risk_score}%</span>`
-                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Focus Score: ${rec.recommendation_score}</span>`;
-
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-300">Slip Risk: ${rec.risk_score}%</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Top Pick</span>`;
             recEl.innerHTML = `
-                <div class="relative z-10">
-                    <div class="flex items-center justify-between gap-2 mb-3">
-                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                            <i data-lucide="compass" class="w-4 h-4 animate-pulse-glow"></i>
-                            <span>North Star · Deep Work</span>
-                        </span>
-                        ${riskBadge}
-                    </div>
-                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug">${this.esc(rec.title)}</h2>
-                    <div class="flex flex-wrap items-center gap-2 mt-2.5 text-xs text-slate-500 dark:text-slate-400">
-                        <span class="px-2 py-0.5 rounded-lg bg-white/70 dark:bg-slate-800/70 font-semibold">${rec.priority} priority</span>
-                        <span>·</span>
-                        <span>${rec.deadline_state}</span>
-                        <span>·</span>
-                        <span>${rec.estimated_minutes} min</span>
-                    </div>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-4 bg-white/70 dark:bg-slate-800/70 backdrop-blur-sm px-4 py-3 rounded-2xl border border-slate-200/50 dark:border-slate-700/50">
-                        💡 ${this.esc(rec.reason)}
-                    </p>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="text-[10px] font-bold uppercase tracking-wider circadian-accent-text">North Star</span>
+                    ${riskBadge}
                 </div>
-                <div class="relative z-10 flex flex-wrap items-center gap-2.5 mt-6">
-                    <button onclick="app.startFocusOnTask(${rec.id})" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-lg shadow-indigo-500/25 hover:-translate-y-0.5 transition">
-                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
-                        <span>Start Focus</span>
-                    </button>
-                    <button onclick="app.completeTask(${rec.id})" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
-                        Mark Done
-                    </button>
-                    <button onclick="app.quickBreakdown(${rec.id})" class="px-4 py-2.5 rounded-2xl bg-white/80 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 text-xs font-semibold border border-slate-200/60 dark:border-slate-700 transition">
-                        ⚡ Break Down
-                    </button>
+                <div class="font-bold text-sm leading-snug">${this.esc(rec.title)}</div>
+                <div class="text-[11px] circadian-muted mt-1">${rec.priority} · ${rec.deadline_state} · ${rec.estimated_minutes}m</div>
+                <div class="flex items-center gap-2 mt-2.5">
+                    <button onclick="app.startFocusOnTask(${rec.id})" class="px-3 py-1 rounded-lg circadian-accent-btn text-[11px] font-semibold">Focus</button>
+                    <button onclick="app.completeTask(${rec.id})" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">Done</button>
+                    <button onclick="app.quickBreakdown(${rec.id})" class="px-2.5 py-1 rounded-lg circadian-pill text-[11px] font-semibold">⚡ Steps</button>
                 </div>
             `;
         } else {
-            recEl.innerHTML = `
-                <div class="text-center py-8">
-                    <div class="text-2xl mb-2">✨</div>
-                    <h3 class="font-bold text-base">All caught up!</h3>
-                    <p class="text-xs text-slate-500 mt-1">Use the quick-capture bar above to plan your next idea.</p>
-                </div>
-            `;
+            if (miniLabel) miniLabel.textContent = 'No active tasks pending';
+            recEl.innerHTML = `<div class="text-xs text-center py-2 opacity-75">✨ All caught up! Add a task above.</div>`;
         }
 
-        // Weekly chart
+        // Column 2: Today's Schedule Blocks
+        const schedEl = document.getElementById('overviewScheduleList');
+        const blocks = planRes.blocks || [];
+        if (!blocks.length) {
+            schedEl.innerHTML = `<div class="py-8 text-center text-xs opacity-60">No blocks generated yet.<br>Click <strong>Auto-Plan Today</strong> below.</div>`;
+        } else {
+            schedEl.innerHTML = blocks.map(b => {
+                const cls = b.block_type === 'break'
+                    ? 'bg-amber-50/90 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200/60'
+                    : b.block_type === 'routine'
+                        ? 'bg-emerald-600 text-white border-emerald-500'
+                        : 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-500';
+                return `
+                <div class="flex items-center gap-2.5">
+                    <span class="text-[11px] font-mono opacity-60 w-10 shrink-0">${b.start_time}</span>
+                    <div class="flex-1 px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between ${cls}">
+                        <span class="truncate pr-2">${this.esc(b.title)}</span>
+                        <span class="text-[10px] opacity-80 shrink-0">${b.end_time}</span>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // Column 3: Productivity Insights & Weekly Chart
+        document.getElementById('ovCompletionRate').textContent = `${analytics.completion_rate}%`;
+        document.getElementById('ovCompletedCount').textContent = `${analytics.completed_count} done`;
+        document.getElementById('ovFocusTodayMins').textContent = `${analytics.today_focus_minutes}m`;
+        document.getElementById('ovAccuracyBias').textContent = analytics.accuracy_bias_pct !== 0
+            ? `${analytics.accuracy_bias_pct > 0 ? '+' : ''}${analytics.accuracy_bias_pct}% est bias`
+            : 'Calibrating';
         this.renderBarChart('overviewWeeklyChart', data.weekly_trend.labels, data.weekly_trend.counts);
 
         // Today's Tasks (3-3-3 Focus: top 3 quick tasks + overflow link)
@@ -513,23 +675,23 @@ const app = {
         const t333 = data.three_three_three || { quick_tasks: data.today_tasks.slice(0, 3), extra_today_count: 0 };
         const quickList = t333.quick_tasks || [];
         if (!quickList.length) {
-            listEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">No extra tasks due today. Enjoy the breathing room!</div>`;
+            listEl.innerHTML = `<div class="py-6 text-center text-xs circadian-muted">No extra tasks due today. Enjoy the breathing room!</div>`;
         } else {
             listEl.innerHTML = quickList.map(t => `
-                <div class="py-3 flex items-center justify-between gap-3">
+                <div class="py-2.5 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
-                        <button onclick="app.completeTask(${t.id})" class="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 hover:border-emerald-500 hover:bg-emerald-500/10 shrink-0 transition" title="Complete"></button>
+                        <button onclick="app.completeTask(${t.id})" class="w-5 h-5 rounded-full border-2 border-slate-400/60 hover:border-emerald-500 hover:bg-emerald-500/10 shrink-0 transition" title="Complete"></button>
                         <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${t.category_color || '#6366f1'}"></span>
                         <span class="text-sm font-semibold truncate">${this.esc(t.title)}</span>
                     </div>
-                    <div class="flex items-center gap-3 shrink-0 text-xs text-slate-400">
+                    <div class="flex items-center gap-3 shrink-0 text-xs circadian-muted">
                         <span class="hidden sm:inline">${t.category_name || 'General'}</span>
                         <span class="${t.deadline_state === 'Overdue' ? 'text-rose-500 font-semibold' : ''}">${t.estimated_minutes}m</span>
                     </div>
                 </div>
             `).join('') + (t333.extra_today_count > 0 ? `
                 <div class="pt-3 text-center">
-                    <button onclick="app.navigate('tasks')" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">
+                    <button onclick="app.navigate('tasks')" class="text-xs font-semibold circadian-accent-text hover:underline">
                         + ${t333.extra_today_count} more task(s) scheduled today →
                     </button>
                 </div>` : '');
@@ -544,33 +706,57 @@ const app = {
 
         if (!routines.length) {
             fixedEl.innerHTML = `
-                <div class="py-6 text-center text-xs text-slate-400">
+                <div class="py-6 text-center text-xs circadian-muted">
                     No fixed daily tasks yet.
-                    <button onclick="app.openFixedDailyManager()" class="text-indigo-500 font-semibold hover:underline ml-1">Add one →</button>
+                    <button onclick="app.openFixedDailyManager()" class="circadian-accent-text font-semibold hover:underline ml-1">Add one →</button>
                 </div>`;
         } else {
             fixedEl.innerHTML = routines.map(r => `
-                <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/50">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <button onclick="app.toggleRoutineToday(${r.id}, ${!r.is_completed_today})"
-                                class="w-5 h-5 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${r.is_completed_today ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 hover:border-emerald-500'}">
-                            ${r.is_completed_today ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
-                        </button>
-                        <span class="text-xs font-semibold truncate ${r.is_completed_today ? 'line-through text-slate-400' : ''}">${this.esc(r.title)}</span>
+                <div class="p-2.5 rounded-2xl circadian-subcard space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <button onclick="app.toggleRoutineToday(${r.id}, ${!r.is_completed_today})"
+                                    class="w-5 h-5 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${r.is_completed_today ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400/60 hover:border-emerald-500'}">
+                                ${r.is_completed_today ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                            </button>
+                            <span class="text-xs font-semibold truncate ${r.is_completed_today ? 'line-through circadian-muted' : ''}">${this.esc(r.title)}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <input type="number" min="1" max="600" value="${r.actual_minutes_today}"
+                                   onchange="app.adjustRoutineMinutes(${r.id}, this.value, ${r.is_completed_today})"
+                                   title="Adjust minutes logged today"
+                                   class="w-12 px-1.5 py-0.5 rounded-lg text-[11px] text-center circadian-input">
+                            <span class="text-[10px] circadian-muted">m</span>
+                            <button onclick="app.editRoutineRemark(${r.id}, '${this.esc(r.remarks_today || '')}', ${r.actual_minutes_today})" class="p-1 rounded-lg hover:bg-emerald-500/15 circadian-muted" title="Add/Edit Remark">
+                                <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="app.startFocusOnRoutine(${r.id}, ${r.default_minutes})" class="p-1 rounded-lg hover:bg-indigo-500/15 circadian-accent-text" title="Start Auto-Timer">
+                                <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        <input type="number" min="1" max="600" value="${r.actual_minutes_today}"
-                               onchange="app.adjustRoutineMinutes(${r.id}, this.value, ${r.is_completed_today})"
-                               title="Adjust minutes logged today"
-                               class="w-12 px-1.5 py-0.5 rounded-lg text-[11px] text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-                        <span class="text-[10px] text-slate-400">m</span>
-                        <button onclick="app.startFocusOnRoutine(${r.id}, ${r.default_minutes})" class="p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950 text-indigo-500" title="Start Auto-Timer">
-                            <i data-lucide="timer" class="w-3.5 h-3.5"></i>
-                        </button>
-                    </div>
+                    ${r.remarks_today ? `<div class="pl-7 text-[11px] circadian-secondary italic">💬 ${this.esc(r.remarks_today)}</div>` : ''}
                 </div>
             `).join('');
             lucide.createIcons();
+        }
+    },
+
+    async generateTodayFromOverview() {
+        const todayStr = new Date().toISOString().split('T')[0];
+        await this.api('/api/v1/planner/generate', {
+            method: 'POST',
+            body: JSON.stringify({ plan_date: todayStr, start_hour: 9 })
+        });
+        this.toast('Today’s schedule generated!', 'success');
+        this.loadOverview();
+    },
+
+    startRecommendedFocus() {
+        if (this.overviewRecommendedId) {
+            this.startFocusOnTask(this.overviewRecommendedId);
+        } else {
+            this.navigate('focus');
         }
     },
 
@@ -603,6 +789,94 @@ const app = {
         });
         this.toast(`Updated today's log to ${mins} mins`, 'success');
         if (!currentlyCompleted) this.loadOverview();
+    },
+
+    async editRoutineRemark(routineId, currentRemark, mins) {
+        const next = prompt('Remark / comment for today (e.g., "4 km completed", "Arrays 4 ques"):', currentRemark || '');
+        if (next === null) return;
+        await this.api(`/api/v1/routines/${routineId}/log`, {
+            method: 'POST',
+            body: JSON.stringify({ is_completed: true, actual_minutes: mins, remarks: next.trim() })
+        });
+        this.toast('Remark saved!', 'success');
+        this.navigate(this.currentRoute);
+    },
+
+    async refreshTelegramSidebarStatus() {
+        try {
+            const st = await this.api('/api/v1/telegram/status');
+            const dot = document.getElementById('sidebarTgStatusDot');
+            if (dot) {
+                dot.className = st.linked
+                    ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm'
+                    : 'w-2 h-2 rounded-full bg-amber-400/70';
+            }
+            return st;
+        } catch {
+            return null;
+        }
+    },
+
+    async openTelegramModal() {
+        document.getElementById('telegramModal').classList.remove('hidden');
+        document.getElementById('tgTokenBox').classList.add('hidden');
+        lucide.createIcons();
+        const st = await this.refreshTelegramSidebarStatus();
+        if (!st) return;
+
+        const statusEl = document.getElementById('tgLinkStatusText');
+        const badgeEl = document.getElementById('tgLinkBadge');
+        const unlinkBtn = document.getElementById('tgUnlinkBtn');
+        if (st.linked) {
+            const handle = st.telegram_username ? `@${st.telegram_username}` : (st.telegram_first_name || `ID ${st.telegram_user_id}`);
+            statusEl.textContent = `Linked cleanly to ${handle}`;
+            badgeEl.textContent = 'Linked';
+            badgeEl.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-500';
+            unlinkBtn.classList.remove('hidden');
+        } else {
+            statusEl.textContent = 'Not linked yet — generate a 10-min token below.';
+            badgeEl.textContent = 'Not Linked';
+            badgeEl.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-500/20 circadian-muted';
+            unlinkBtn.classList.add('hidden');
+        }
+
+        const np = st.notifications || {};
+        document.getElementById('notifDigestEnabled').checked = np.daily_digest_enabled !== false;
+        document.getElementById('notifDigestTime').value = np.daily_digest_time || '07:00';
+        document.getElementById('notifQuietStart').value = np.quiet_hours_start || '23:00';
+        document.getElementById('notifQuietEnd').value = np.quiet_hours_end || '06:30';
+    },
+
+    async generateTelegramToken() {
+        try {
+            const res = await this.api('/api/v1/telegram/link-token', { method: 'POST' });
+            document.getElementById('tgTokenCommand').textContent = `/link ${res.token}`;
+            document.getElementById('tgTokenExpiryNote').textContent = `Expires in ${res.ttl_minutes} minutes · Single-use SHA-256 protected token`;
+            document.getElementById('tgTokenBox').classList.remove('hidden');
+        } catch (err) {
+            this.toast(err.message, 'error');
+        }
+    },
+
+    async unlinkTelegram() {
+        if (!confirm('Unlink your Telegram account from SmartDay?')) return;
+        await this.api('/api/v1/telegram/unlink', { method: 'DELETE' });
+        this.toast('Telegram account unlinked.', 'info');
+        this.openTelegramModal();
+    },
+
+    async saveNotifPreferences(e) {
+        e.preventDefault();
+        await this.api('/api/v1/notifications/preferences', {
+            method: 'PATCH',
+            body: JSON.stringify({
+                daily_digest_enabled: document.getElementById('notifDigestEnabled').checked,
+                daily_digest_time: document.getElementById('notifDigestTime').value,
+                quiet_hours_start: document.getElementById('notifQuietStart').value,
+                quiet_hours_end: document.getElementById('notifQuietEnd').value,
+            })
+        });
+        this.toast('Notification schedule saved!', 'success');
     },
 
     // ---------------------------------------------------------
@@ -687,7 +961,11 @@ const app = {
                     <span class="w-2.5 h-2.5 rounded-full ${r.is_active ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
                     <div>
                         <div class="text-sm font-semibold ${!r.is_active ? 'text-slate-400' : ''}">${this.esc(r.title)}</div>
-                        <div class="text-[11px] text-slate-400">Default: ${r.default_minutes} mins · ${r.is_active ? 'Active daily' : 'Paused'}</div>
+                        <div class="text-[11px] text-slate-400">
+                            Default: ${r.default_minutes} mins · ${r.is_active ? 'Active daily' : 'Paused'}
+                            ${r.followup_time ? ` · ⏰ Follow-up ${r.followup_time}` : ''}
+                            ${r.remarks_today ? ` · 💬 ${this.esc(r.remarks_today)}` : ''}
+                        </div>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -743,6 +1021,7 @@ const app = {
                                 ${t.risk_level === 'High' && !isDone ? `<span class="text-rose-500 font-semibold">⚠ ${t.risk_score}% slip risk</span>` : ''}
                                 ${t.subtasks_total > 0 ? `<span class="text-indigo-500 font-semibold">${t.subtasks_done}/${t.subtasks_total} steps</span>` : ''}
                             </div>
+                            ${t.remarks ? `<div class="mt-1.5 text-[11px] italic circadian-secondary">💬 ${this.esc(t.remarks)}</div>` : ''}
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
@@ -849,6 +1128,7 @@ const app = {
         document.getElementById('modalTaskDesc').value = t ? (t.description || '') : '';
         document.getElementById('modalTaskPriority').value = t ? t.priority : 'Medium';
         document.getElementById('modalTaskCategory').value = t && t.category_id ? t.category_id : '';
+        document.getElementById('modalTaskDomain').value = t && t.task_domain ? t.task_domain : '';
         document.getElementById('modalTaskDue').value = t ? t.due_date : new Date().toISOString().split('T')[0];
         document.getElementById('modalTaskTime').value = t && t.scheduled_time ? t.scheduled_time : '';
         document.getElementById('modalTaskMins').value = t ? t.estimated_minutes : 60;
@@ -856,6 +1136,34 @@ const app = {
         document.getElementById('modalTaskType').value = 'task';
         modal.classList.remove('hidden');
         this.updateMLPredictionHint();
+        this.updateDateCapacityAlert();
+    },
+
+    async updateDateCapacityAlert() {
+        const d = document.getElementById('modalTaskDue').value;
+        const mins = parseInt(document.getElementById('modalTaskMins').value, 10) || 0;
+        const domain = document.getElementById('modalTaskDomain').value;
+        const alertEl = document.getElementById('dateCapacityAlert');
+        if (!d || !alertEl) return;
+
+        try {
+            const av = await this.api(`/api/v1/schedule/availability?target_date=${d}`);
+            if (domain === 'personal') {
+                alertEl.textContent = `🏠 Personal / Life task: won't reduce your ${av.study_free_hours}h study budget (if timed, reserves that time slot).`;
+                alertEl.className = 'text-xs px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+                return;
+            }
+            const willOverload = !document.getElementById('modalTaskId').value && mins > av.open_study_minutes;
+            if (willOverload) {
+                alertEl.textContent = `⚠ ${d} only has ${av.open_study_hours}h open for study (${av.fixed_study_hours}h fixed + ${av.dynamic_study_hours}h tasks of ${av.study_free_hours}h free). Adding ${mins}m will overload this day.`;
+                alertEl.className = 'text-xs px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 font-semibold';
+            } else {
+                alertEl.textContent = `✅ ${d}: ${av.open_study_hours}h open for study (${av.fixed_study_hours}h fixed reserved out of ${av.study_free_hours}h free).`;
+                alertEl.className = 'text-xs px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300';
+            }
+        } catch {
+            alertEl.classList.add('hidden');
+        }
     },
 
     closeTaskModal() {
@@ -933,10 +1241,12 @@ const app = {
         }
 
         const schedTime = document.getElementById('modalTaskTime').value;
+        const domainVal = document.getElementById('modalTaskDomain').value;
         const body = {
             title,
             description: document.getElementById('modalTaskDesc').value,
             priority: document.getElementById('modalTaskPriority').value,
+            task_domain: domainVal || null,
             category_id: catVal ? parseInt(catVal, 10) : null,
             due_date: document.getElementById('modalTaskDue').value,
             scheduled_time: schedTime || (id ? '' : null),
@@ -1007,8 +1317,163 @@ const app = {
     // ---------------------------------------------------------
     async loadPlanner() {
         const d = document.getElementById('plannerDateInput').value;
-        const res = await this.api(`/api/v1/planner/day?plan_date=${d}`);
+        const [res, av] = await Promise.all([
+            this.api(`/api/v1/planner/day?plan_date=${d}`),
+            this.api(`/api/v1/schedule/availability?target_date=${d}`)
+        ]);
+        this.renderFreeWindowsStrip(av);
         this.renderPlannerTimeline(res.blocks, []);
+    },
+
+    renderFreeWindowsStrip(av) {
+        const strip = document.getElementById('plannerFreeWindowsStrip');
+        if (!strip || !av) return;
+        strip.classList.remove('hidden');
+        const wins = (av.free_windows || []).map(w => `<span class="px-2 py-0.5 rounded-lg bg-white/80 dark:bg-slate-900/70 font-semibold">${w.start}–${w.end} (${w.minutes}m)</span>`).join('');
+        strip.innerHTML = `<span class="font-bold">True Study Windows (${av.study_free_hours}h):</span> ${wins || '<span>None</span>'} <span class="ml-auto font-semibold">${av.open_study_hours}h open (${av.fixed_study_hours}h fixed reserved)</span>`;
+    },
+
+    // ---------------------------------------------------------
+    // TIMETABLE & LIFE SCHEDULE MODAL
+    // ---------------------------------------------------------
+    async openScheduleModal() {
+        document.getElementById('scheduleModal').classList.remove('hidden');
+        document.getElementById('exDate').value = document.getElementById('plannerDateInput').value || new Date().toISOString().split('T')[0];
+        const [prof, comm, ex] = await Promise.all([
+            this.api('/api/v1/schedule/profile'),
+            this.api('/api/v1/schedule/commitments'),
+            this.api('/api/v1/schedule/exceptions')
+        ]);
+        document.getElementById('profWake').value = prof.sleep_end || '07:00';
+        document.getElementById('profSleep').value = prof.sleep_start || '23:00';
+        document.getElementById('profCommBefore').value = prof.commute_before_mins ?? 60;
+        document.getElementById('profCommAfter').value = prof.commute_after_mins ?? 60;
+        document.getElementById('profBlockGaps').checked = prof.block_campus_gaps !== false;
+
+        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        document.getElementById('savedCommitmentsList').innerHTML = (comm.commitments || []).length
+            ? comm.commitments.map(c => `
+                <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-700">
+                    <span><strong>${days[c.day_of_week]}</strong> ${c.start_time}–${c.end_time} · ${this.esc(c.title)} <span class="text-slate-400">(${c.commitment_type})</span></span>
+                    <button onclick="app.deleteCommitment(${c.id})" class="text-rose-500 hover:underline">Remove</button>
+                </div>`).join('')
+            : '<div class="text-xs text-slate-400">No weekly classes or commitments added yet.</div>';
+
+        document.getElementById('savedExceptionsList').innerHTML = (ex.exceptions || []).length
+            ? ex.exceptions.map(e => `
+                <div class="flex items-center justify-between text-xs p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-slate-700">
+                    <span><strong>${e.event_date}</strong> · ${this.esc(e.title)} ${e.is_day_off ? '(Holiday)' : e.start_time ? `${e.start_time}–${e.end_time}` : ''}</span>
+                    <button onclick="app.deleteException(${e.id})" class="text-rose-500 hover:underline">Remove</button>
+                </div>`).join('')
+            : '';
+    },
+
+    async saveScheduleProfile(e) {
+        e.preventDefault();
+        await this.api('/api/v1/schedule/profile', {
+            method: 'PATCH',
+            body: JSON.stringify({
+                sleep_end: document.getElementById('profWake').value,
+                sleep_start: document.getElementById('profSleep').value,
+                commute_before_mins: parseInt(document.getElementById('profCommBefore').value, 10) || 0,
+                commute_after_mins: parseInt(document.getElementById('profCommAfter').value, 10) || 0,
+                block_campus_gaps: document.getElementById('profBlockGaps').checked
+            })
+        });
+        this.toast('Sleep & commute baseline saved!', 'success');
+        if (this.currentRoute === 'overview') this.loadOverview();
+        if (this.currentRoute === 'tasks') this.loadPlanner();
+    },
+
+    async parseTimetableText() {
+        const text = document.getElementById('timetableTextInput').value.trim();
+        if (!text) return this.toast('Paste your timetable text first.', 'error');
+        const res = await this.api('/api/v1/schedule/import-text', {
+            method: 'POST',
+            body: JSON.stringify({ text })
+        });
+        this.renderTimetableDrafts(res);
+    },
+
+    async parseTimetableFile() {
+        const fileInp = document.getElementById('timetableFileInput');
+        if (!fileInp.files || !fileInp.files[0]) return this.toast('Choose a PDF, Photo, or CSV file first.', 'error');
+        const file = fileInp.files[0];
+        const reader = new FileReader();
+        reader.onload = async () => {
+            const res = await this.api('/api/v1/schedule/import-file', {
+                method: 'POST',
+                body: JSON.stringify({
+                    filename: file.name,
+                    mime_type: file.type || 'text/plain',
+                    content_base64: reader.result
+                })
+            });
+            if (res.message) this.toast(res.message, 'error');
+            this.renderTimetableDrafts(res);
+        };
+        reader.readAsDataURL(file);
+    },
+
+    renderTimetableDrafts(res) {
+        this.timetableDrafts = res.commitments || [];
+        const box = document.getElementById('timetableDraftBox');
+        if (!this.timetableDrafts.length) {
+            box.classList.remove('hidden');
+            box.innerHTML = `<div class="text-xs text-amber-600">${res.message || 'No time blocks detected. Try format like "Mon: 10:00-11:00 ML".'}</div>`;
+            return;
+        }
+        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        box.classList.remove('hidden');
+        box.innerHTML = `
+            <div class="text-xs font-semibold text-indigo-600">Extracted ${this.timetableDrafts.length} block(s) (${res.source}):</div>
+            <div class="max-h-32 overflow-y-auto space-y-1">
+                ${this.timetableDrafts.map(c => `<div class="text-xs">• <strong>${days[c.day_of_week]}</strong> ${c.start_time}–${c.end_time}: ${this.esc(c.title)} (${c.commitment_type})</div>`).join('')}
+            </div>
+            <button type="button" onclick="app.saveTimetableDrafts()" class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Save All to Timetable</button>
+        `;
+    },
+
+    async saveTimetableDrafts() {
+        if (!this.timetableDrafts || !this.timetableDrafts.length) return;
+        await this.api('/api/v1/schedule/commitments', {
+            method: 'POST',
+            body: JSON.stringify({ commitments: this.timetableDrafts })
+        });
+        this.toast(`Saved ${this.timetableDrafts.length} timetable blocks!`, 'success');
+        document.getElementById('timetableDraftBox').classList.add('hidden');
+        document.getElementById('timetableTextInput').value = '';
+        this.openScheduleModal();
+        if (this.currentRoute === 'overview') this.loadOverview();
+        if (this.currentRoute === 'tasks') this.loadPlanner();
+    },
+
+    async deleteCommitment(id) {
+        await this.api(`/api/v1/schedule/commitments/${id}`, { method: 'DELETE' });
+        this.openScheduleModal();
+    },
+
+    async saveDayException(e) {
+        e.preventDefault();
+        await this.api('/api/v1/schedule/exceptions', {
+            method: 'POST',
+            body: JSON.stringify({
+                event_date: document.getElementById('exDate').value,
+                title: document.getElementById('exTitle').value,
+                start_time: document.getElementById('exStart').value || null,
+                end_time: document.getElementById('exEnd').value || null,
+                is_day_off: document.getElementById('exDayOff').checked
+            })
+        });
+        this.toast('Day event saved!', 'success');
+        document.getElementById('exTitle').value = '';
+        this.openScheduleModal();
+        if (this.currentRoute === 'tasks') this.loadPlanner();
+    },
+
+    async deleteException(id) {
+        await this.api(`/api/v1/schedule/exceptions/${id}`, { method: 'DELETE' });
+        this.openScheduleModal();
     },
 
     renderPlannerTimeline(blocks, overflowTasks = []) {
