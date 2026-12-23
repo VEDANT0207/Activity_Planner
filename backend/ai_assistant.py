@@ -10,19 +10,25 @@ from config import Config
 def _call_llm_json(prompt: str) -> str | None:
     """Calls Gemini or Groq if an API key is configured; returns raw text or None."""
     if Config.GEMINI_API_KEY:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={Config.GEMINI_API_KEY}"
-            payload = {
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}
-            }
-            with httpx.Client(timeout=15.0) as client:
-                res = client.post(url, json=payload)
-                if res.status_code == 200:
-                    data = res.json()
-                    return data["candidates"][0]["content"]["parts"][0]["text"]
-        except Exception as e:
-            print(f"[AI] Gemini fallback triggered: {e}")
+        models_to_try = []
+        for m in [getattr(Config, "GEMINI_MODEL", "gemini-3.5-flash-lite"), "gemini-3.5-flash-lite", "gemini-flash-latest"]:
+            if m and m not in models_to_try:
+                models_to_try.append(m)
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3}
+        }
+        headers = {"x-goog-api-key": Config.GEMINI_API_KEY}
+        for model_name in models_to_try:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+                with httpx.Client(timeout=15.0) as client:
+                    res = client.post(url, headers=headers, json=payload)
+                    if res.status_code == 200:
+                        data = res.json()
+                        return data["candidates"][0]["content"]["parts"][0]["text"]
+            except Exception as e:
+                print(f"[AI] Gemini ({model_name}) fallback triggered: {e}")
 
     if Config.GROQ_API_KEY:
         try:

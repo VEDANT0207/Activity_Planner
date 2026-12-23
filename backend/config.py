@@ -40,6 +40,7 @@ class Config:
 
     # Optional LLM Providers (Graceful offline fallback if unset)
     GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
+    GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite').strip()
     GROQ_API_KEY = os.getenv('GROQ_API_KEY', '').strip()
 
     # Telegram Bot Integration (Official Bot API)
